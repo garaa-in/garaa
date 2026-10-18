@@ -1,0 +1,416 @@
+{
+  "version": "2.0.0",
+  "generatedBy": "Garaa Forensics & Government Document Security Engine",
+  "lastUpdated": "2026-10-18T16:30:00Z",
+  "standardsReference": [
+    "UIDAI Aadhaar Card Specification (Aadhaar Act 2016)",
+    "Income Tax Department PAN Card Standard (Section 139A IT Act 1961)",
+    "ICAO Doc 9303 & Ministry of External Affairs Indian Passport Specification",
+    "MoRTH Smart Card Driving Licence Standard (CMVR 1989 / Sarathi)",
+    "Election Commission of India Elector Photo Identity Card (EPIC) Standard",
+    "Registration of Births and Deaths Act 1969 Standard Formats",
+    "UGC & AICTE Institutional Academic Credential Guidelines"
+  ],
+  "documents": {
+    "aadhaar": {
+      "id": "aadhaar",
+      "name": "Aadhaar Card",
+      "officialAuthority": "Unique Identification Authority of India (UIDAI)",
+      "statutoryStandard": "UIDAI Aadhaar Act 2016 (Targeted Delivery of Financial and Other Subsidies, Benefits and Services)",
+      "officialTitles": [
+        "भारत सरकार",
+        "GOVERNMENT OF INDIA",
+        "मेरा आधार, मेरी पहचान",
+        "माझे आधार, माझी ओळख",
+        "UNIQUE IDENTIFICATION AUTHORITY OF INDIA"
+      ],
+      "mandatorySpellingRules": [
+        {
+          "expected": "GOVERNMENT OF INDIA",
+          "badPatterns": ["GOVERMENT OF INDIA", "GOVRNMENT OF INDIA", "GOVT OF INDAI", "GOVERMENT", "GOVRMENT"],
+          "description": "National Sovereign Header"
+        },
+        {
+          "expected": "भारत सरकार",
+          "badPatterns": ["भारत सरकर", "भारत सरकरा", "भरत सरकार"],
+          "description": "Devanagari Sovereign Header"
+        },
+        {
+          "expected": "UNIQUE IDENTIFICATION AUTHORITY OF INDIA",
+          "badPatterns": ["UNIK IDENTIFICATION", "UNIQUE IDENTIFCATION", "AUTHORITY OF INDAI", "AUTHORTY OF INDIA"],
+          "description": "Issuing Authority Full Title"
+        },
+        {
+          "expected": "मेरा आधार, मेरी पहचान",
+          "badPatterns": ["मेरा आधार मेरी पहचान", "मेरा अधार", "मेरी पेहचान", "MERI PEHCHN"],
+          "description": "Official Aadhaar Tagline"
+        }
+      ],
+      "layoutZones": {
+        "ashokaEmblem": {
+          "expectedPosition": "TOP_LEFT",
+          "normalizedBounds": { "xMin": 0.02, "xMax": 0.25, "yMin": 0.02, "yMax": 0.22 },
+          "description": "Ashoka Lion Capital National Emblem with Satyameva Jayate"
+        },
+        "aadhaarLogo": {
+          "expectedPosition": "TOP_RIGHT",
+          "normalizedBounds": { "xMin": 0.74, "xMax": 0.98, "yMin": 0.02, "yMax": 0.22 },
+          "description": "Aadhaar Red & Yellow Sunburst Fingerprint Logo"
+        },
+        "biometricPhoto": {
+          "expectedPosition": "LEFT",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.38, "yMin": 0.20, "yMax": 0.72 },
+          "description": "Citizen Biometric Face Portrait (Must be on LEFT side)"
+        },
+        "demographics": {
+          "expectedPosition": "CENTER_RIGHT",
+          "normalizedBounds": { "xMin": 0.36, "xMax": 0.96, "yMin": 0.22, "yMax": 0.70 },
+          "description": "Citizen Name, DOB/YOB, Gender in bilingual script (Right of Photo)"
+        },
+        "aadhaarNumber": {
+          "expectedPosition": "BOTTOM_CENTER",
+          "normalizedBounds": { "xMin": 0.15, "xMax": 0.85, "yMin": 0.72, "yMax": 0.92 },
+          "format": "XXXX XXXX XXXX (12 digits with spaces)",
+          "description": "12-digit Unique Identification Number"
+        },
+        "secureQr": {
+          "expectedPosition": "RIGHT_OR_BACK",
+          "normalizedBounds": { "xMin": 0.65, "xMax": 0.98, "yMin": 0.40, "yMax": 0.90 },
+          "description": "UIDAI Cryptographically Signed Secure QR Code"
+        }
+      },
+      "prohibitedDeviations": [
+        {
+          "id": "aadhaar_logo_on_left",
+          "trigger": "logo_left",
+          "title": "Aadhaar Logo Misplaced on Left Side",
+          "detail": "The Aadhaar Sunburst Logo was detected on the LEFT side. Official UIDAI specifications strictly place the National Ashoka Emblem on TOP-LEFT and the Aadhaar Logo on TOP-RIGHT. This layout inversion indicates a forged template."
+        },
+        {
+          "id": "aadhaar_photo_on_right",
+          "trigger": "photo_right",
+          "title": "Citizen Portrait Misplaced on Right Side",
+          "detail": "Citizen face portrait was detected on the RIGHT side. Official UIDAI card layout strictly mandates biometric portraits on the LEFT side."
+        },
+        {
+          "id": "aadhaar_emblem_on_right",
+          "trigger": "emblem_right",
+          "title": "National Emblem Misplaced on Right Side",
+          "detail": "Ashoka Lion Capital was detected on the RIGHT side. Authentic UIDAI layout mandates the National Emblem at the TOP-LEFT."
+        }
+      ]
+    },
+    "pan": {
+      "id": "pan",
+      "name": "PAN Card",
+      "officialAuthority": "Income Tax Department, Government of India",
+      "statutoryStandard": "Section 139A of the Income Tax Act, 1961",
+      "officialTitles": [
+        "INCOME TAX DEPARTMENT",
+        "GOVT. OF INDIA",
+        "Permanent Account Number Card"
+      ],
+      "mandatorySpellingRules": [
+        {
+          "expected": "INCOME TAX DEPARTMENT",
+          "badPatterns": ["INCOMETAX DEPARTMENT", "INCOME TAX DEPARTMNT", "INCOME TAXX", "INCOMETAX"],
+          "description": "Income Tax Department Title"
+        },
+        {
+          "expected": "PERMANENT ACCOUNT NUMBER",
+          "badPatterns": ["PERMENANT ACCOUNT", "PERMANENT ACCOUT", "PERMANENT ACCONT"],
+          "description": "Permanent Account Number Card Header"
+        },
+        {
+          "expected": "GOVT. OF INDIA",
+          "badPatterns": ["GOVT OF INDAI", "GOVT. OF INDAI", "GOVERNMENT OF INDAI"],
+          "description": "Government of India Header"
+        }
+      ],
+      "layoutZones": {
+        "ashokaEmblem": {
+          "expectedPosition": "TOP_LEFT",
+          "normalizedBounds": { "xMin": 0.03, "xMax": 0.24, "yMin": 0.02, "yMax": 0.24 },
+          "description": "National Ashoka Lion Emblem"
+        },
+        "taxSealOrHologram": {
+          "expectedPosition": "TOP_RIGHT",
+          "normalizedBounds": { "xMin": 0.72, "xMax": 0.96, "yMin": 0.04, "yMax": 0.32 },
+          "description": "Income Tax Department Silver Hologram / Tax Seal"
+        },
+        "panNumber": {
+          "expectedPosition": "TOP_CENTER",
+          "normalizedBounds": { "xMin": 0.22, "xMax": 0.78, "yMin": 0.18, "yMax": 0.38 },
+          "format": "[A-Z]{5}[0-9]{4}[A-Z] (10 alphanumeric)",
+          "description": "10-digit Alphanumeric Permanent Account Number"
+        },
+        "biometricPhoto": {
+          "expectedPosition": "BOTTOM_LEFT",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.34, "yMin": 0.38, "yMax": 0.88 },
+          "description": "Cardholder Portrait (Must be on LEFT side)"
+        },
+        "demographics": {
+          "expectedPosition": "CENTER_RIGHT",
+          "normalizedBounds": { "xMin": 0.34, "xMax": 0.96, "yMin": 0.36, "yMax": 0.86 },
+          "description": "Name, Father's Name, Date of Birth"
+        },
+        "signature": {
+          "expectedPosition": "BOTTOM_RIGHT",
+          "normalizedBounds": { "xMin": 0.50, "xMax": 0.95, "yMin": 0.72, "yMax": 0.94 },
+          "description": "Cardholder Signature Box"
+        }
+      },
+      "prohibitedDeviations": [
+        {
+          "id": "pan_photo_on_right",
+          "trigger": "photo_right",
+          "title": "Photo Misplaced on Right Side",
+          "detail": "Portrait was detected on the RIGHT side. Official Income Tax Department specifications strictly mandate cardholder portraits on the BOTTOM-LEFT."
+        },
+        {
+          "id": "pan_emblem_on_right",
+          "trigger": "emblem_right",
+          "title": "National Emblem Misplaced on Right Side",
+          "detail": "Ashoka Lion Capital was detected on the RIGHT side. Official PAN layout mandates the National Emblem at the TOP-LEFT."
+        }
+      ]
+    },
+    "passport": {
+      "id": "passport",
+      "name": "Indian Passport",
+      "officialAuthority": "Ministry of External Affairs, Government of India",
+      "statutoryStandard": "ICAO Doc 9303 Part 3 & The Passports Act, 1967",
+      "officialTitles": [
+        "REPUBLIC OF INDIA",
+        "PASSPORT",
+        "भारत गणराज्य",
+        "पासपोर्ट"
+      ],
+      "mandatorySpellingRules": [
+        {
+          "expected": "REPUBLIC OF INDIA",
+          "badPatterns": ["REPUBLIK OF INDIA", "REPUBLIC OF INDAI", "REPUBLIK"],
+          "description": "Republic of India Sovereign Title"
+        },
+        {
+          "expected": "PASSPORT",
+          "badPatterns": ["PASSPORTT", "PASSPORTD", "PASPORT"],
+          "description": "Passport Title"
+        },
+        {
+          "expected": "MINISTRY OF EXTERNAL AFFAIRS",
+          "badPatterns": ["MINISTRY OF EXTRNAL", "EXTERNAL AFFAIRES"],
+          "description": "Issuing Ministry"
+        }
+      ],
+      "layoutZones": {
+        "ashokaEmblem": {
+          "expectedPosition": "TOP_CENTER",
+          "normalizedBounds": { "xMin": 0.40, "xMax": 0.60, "yMin": 0.02, "yMax": 0.20 },
+          "description": "Golden Ashoka Lion Capital National Emblem"
+        },
+        "biometricPhoto": {
+          "expectedPosition": "RIGHT",
+          "normalizedBounds": { "xMin": 0.62, "xMax": 0.96, "yMin": 0.16, "yMax": 0.70 },
+          "description": "ICAO Compliant Citizen Portrait (Must be on RIGHT side)"
+        },
+        "demographics": {
+          "expectedPosition": "LEFT_OF_PHOTO",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.62, "yMin": 0.18, "yMax": 0.76 },
+          "description": "Surname, Given Name, Nationality, DOB, Place of Birth, Date of Issue/Expiry"
+        },
+        "mrz": {
+          "expectedPosition": "BOTTOM_EDGE",
+          "normalizedBounds": { "xMin": 0.02, "xMax": 0.98, "yMin": 0.78, "yMax": 0.98 },
+          "format": "2 lines of 44 characters (P<IND...)",
+          "description": "ICAO 9303 Machine Readable Zone"
+        }
+      },
+      "prohibitedDeviations": [
+        {
+          "id": "passport_photo_on_left",
+          "trigger": "photo_left",
+          "title": "Passport Photo Misplaced on Left Side",
+          "detail": "Citizen portrait was detected on the LEFT side. Official ICAO Doc 9303 and Indian Passport specifications strictly mandate the primary biometric portrait on the RIGHT side."
+        },
+        {
+          "id": "passport_missing_mrz",
+          "trigger": "missing_mrz",
+          "title": "Machine Readable Zone (MRZ) Missing or Displaced",
+          "detail": "Passport visual bio-page lacks authentic bottom 2-line ICAO MRZ optical text zone."
+        }
+      ]
+    },
+    "dl": {
+      "id": "dl",
+      "name": "Driving Licence",
+      "officialAuthority": "Ministry of Road Transport and Highways (MoRTH)",
+      "statutoryStandard": "Central Motor Vehicles Rules 1989 / Sarathi Smart Card Standard",
+      "officialTitles": [
+        "DRIVING LICENCE",
+        "UNION OF INDIA",
+        "TRANSPORT DEPARTMENT"
+      ],
+      "mandatorySpellingRules": [
+        {
+          "expected": "DRIVING LICENCE",
+          "badPatterns": ["DRIVNG LICENCE", "DRIVING LICNESE", "DRIVING LISENCE", "DRIVNG LICENSE"],
+          "description": "Driving Licence Title"
+        },
+        {
+          "expected": "UNION OF INDIA",
+          "badPatterns": ["UNION OF INDAI", "UNON OF INDIA"],
+          "description": "Union of India Header"
+        },
+        {
+          "expected": "TRANSPORT DEPARTMENT",
+          "badPatterns": ["TRANSPORT DEPARTMNT", "TRANSPOR DEPARTMENT"],
+          "description": "State Transport Department Title"
+        }
+      ],
+      "layoutZones": {
+        "stateEmblem": {
+          "expectedPosition": "TOP_LEFT",
+          "normalizedBounds": { "xMin": 0.02, "xMax": 0.22, "yMin": 0.02, "yMax": 0.24 },
+          "description": "State / National Emblem"
+        },
+        "smartChipOrQr": {
+          "expectedPosition": "CENTER_LEFT",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.32, "yMin": 0.32, "yMax": 0.68 },
+          "description": "EMV Contact Microchip / Cryptographic QR"
+        },
+        "biometricPhoto": {
+          "expectedPosition": "RIGHT",
+          "normalizedBounds": { "xMin": 0.64, "xMax": 0.96, "yMin": 0.18, "yMax": 0.72 },
+          "description": "Driver Biometric Portrait (Must be on RIGHT side)"
+        },
+        "licenceNumber": {
+          "expectedPosition": "TOP_CENTER",
+          "normalizedBounds": { "xMin": 0.25, "xMax": 0.85, "yMin": 0.16, "yMax": 0.34 },
+          "format": "[A-Z]{2}[0-9]{2} [0-9]{11}",
+          "description": "Sarathi MoRTH DL Number"
+        }
+      },
+      "prohibitedDeviations": [
+        {
+          "id": "dl_photo_on_left",
+          "trigger": "photo_left",
+          "title": "Driver Photo Misplaced on Left Side",
+          "detail": "Driver portrait was detected on the LEFT side. Official MoRTH Sarathi smart card layout strictly mandates the driver portrait on the RIGHT side."
+        }
+      ]
+    },
+    "voter": {
+      "id": "voter",
+      "name": "Voter ID (EPIC)",
+      "officialAuthority": "Election Commission of India (ECI)",
+      "statutoryStandard": "Representation of the People Act, 1950 & 1951 / ECI EPIC Standard",
+      "officialTitles": [
+        "ELECTION COMMISSION OF INDIA",
+        "ELECTOR PHOTO IDENTITY CARD",
+        "भारत निर्वाचन आयोग",
+        "मतदाता फोटो पहचान पत्र"
+      ],
+      "mandatorySpellingRules": [
+        {
+          "expected": "ELECTION COMMISSION OF INDIA",
+          "badPatterns": ["ELECTON COMMISSION", "ELECTION COMMISION", "ELECTION COMISSION", "ELECTION COMMISSION OF INDAI"],
+          "description": "Election Commission Title"
+        },
+        {
+          "expected": "ELECTOR PHOTO IDENTITY CARD",
+          "badPatterns": ["ELECTOR PHOTO IDENTITY", "ELECTOR FOTO", "IDENTITY KARD"],
+          "description": "EPIC Card Title"
+        },
+        {
+          "expected": "भारत निर्वाचन आयोग",
+          "badPatterns": ["भारत निर्वाचण आयोग", "भारत निर्वाचन अयोग"],
+          "description": "ECI Devanagari Title"
+        }
+      ],
+      "layoutZones": {
+        "eciEmblem": {
+          "expectedPosition": "TOP_CENTER_OR_LEFT",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.35, "yMin": 0.02, "yMax": 0.24 },
+          "description": "Election Commission of India / Ashoka Seal"
+        },
+        "epicNumber": {
+          "expectedPosition": "TOP_RIGHT",
+          "normalizedBounds": { "xMin": 0.60, "xMax": 0.98, "yMin": 0.06, "yMax": 0.26 },
+          "format": "[A-Z]{3}[0-9]{7}",
+          "description": "10-character EPIC Alphanumeric Identifier"
+        },
+        "biometricPhoto": {
+          "expectedPosition": "LEFT",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.38, "yMin": 0.24, "yMax": 0.78 },
+          "description": "Elector Portrait (Must be on LEFT side)"
+        },
+        "demographics": {
+          "expectedPosition": "RIGHT_OF_PHOTO",
+          "normalizedBounds": { "xMin": 0.36, "xMax": 0.96, "yMin": 0.26, "yMax": 0.88 },
+          "description": "Elector Name, Father/Husband Name, Gender, Age / DOB"
+        }
+      },
+      "prohibitedDeviations": [
+        {
+          "id": "voter_photo_on_right",
+          "trigger": "photo_right",
+          "title": "Elector Photo Misplaced on Right Side",
+          "detail": "Elector portrait was detected on the RIGHT side. Official ECI EPIC card layout strictly mandates voter portraits on the LEFT side."
+        }
+      ]
+    },
+    "edu": {
+      "id": "edu",
+      "name": "Educational / Degree Certificate",
+      "officialAuthority": "State / Central University or Academic Board",
+      "statutoryStandard": "UGC Act 1956 / State Universities Act / AICTE Regulatory Framework",
+      "officialTitles": [
+        "UNIVERSITY",
+        "COLLEGE",
+        "STATEMENT OF MARKS",
+        "DEGREE OF"
+      ],
+      "mandatorySpellingRules": [
+        {
+          "expected": "UNIVERSITY",
+          "badPatterns": ["UNIVERCITY", "UNIVERSTIY", "UNIVIRSITY"],
+          "description": "University Header"
+        },
+        {
+          "expected": "CERTIFICATE",
+          "badPatterns": ["CERTIFIKATE", "CERTIFICATTE", "CERTIFACATE"],
+          "description": "Certificate Document Title"
+        },
+        {
+          "expected": "DEGREE",
+          "badPatterns": ["DEGREEE", "DEGREE OF BACHELOR", "DEGRE"],
+          "description": "Degree Award Title"
+        }
+      ],
+      "layoutZones": {
+        "institutionCrest": {
+          "expectedPosition": "TOP_CENTER",
+          "normalizedBounds": { "xMin": 0.35, "xMax": 0.65, "yMin": 0.02, "yMax": 0.22 },
+          "description": "Official Academic Seal / Crest"
+        },
+        "biometricPhoto": {
+          "expectedPosition": "TOP_RIGHT",
+          "normalizedBounds": { "xMin": 0.68, "xMax": 0.94, "yMin": 0.04, "yMax": 0.36 },
+          "description": "Student Photo (Top-Right if present)"
+        },
+        "studentName": {
+          "expectedPosition": "CENTER",
+          "normalizedBounds": { "xMin": 0.10, "xMax": 0.90, "yMin": 0.38, "yMax": 0.58 },
+          "description": "Candidate Name ('certify that ...')"
+        },
+        "signatories": {
+          "expectedPosition": "BOTTOM_EDGE",
+          "normalizedBounds": { "xMin": 0.04, "xMax": 0.96, "yMin": 0.80, "yMax": 0.98 },
+          "description": "Registrar, Controller of Examinations, Vice-Chancellor Signatures"
+        }
+      },
+      "prohibitedDeviations": []
+    }
+  }
+}

@@ -800,7 +800,226 @@ function verifyGovernmentDocumentFormat(docId, rawText) {
   };
 }
 
-function classifyDocument(doc, rawText) {
+
+function matchesPattern(text, phrase) {
+  if (!text || !phrase) return false;
+  const p = phrase.toUpperCase();
+  const t = text.toUpperCase();
+  const idx = t.indexOf(p);
+  if (idx === -1) return false;
+  const charBefore = idx > 0 ? t[idx - 1] : " ";
+  const endIdx = idx + p.length;
+  const charAfter = endIdx < t.length ? t[endIdx] : " ";
+  const isAlphaNum = (c) => /[A-Z0-9]/.test(c);
+  return !isAlphaNum(charBefore) && !isAlphaNum(charAfter);
+}
+
+const OFFICIAL_DOCUMENT_LAYOUTS = {
+  aadhaar: {
+    id: "aadhaar",
+    name: "Aadhaar Card",
+    officialAuthority: "Unique Identification Authority of India (UIDAI)",
+    mandatorySpellingRules: [
+      { expected: "GOVERNMENT OF INDIA", badPatterns: ["GOVERMENT OF INDIA", "GOVRNMENT OF INDIA", "GOVT OF INDAI", "GOVERMENT", "GOVRMENT"], description: "National Sovereign Header" },
+      { expected: "भारत सरकार", badPatterns: ["भारत सरकर", "भारत सरकरा", "भरत सरकार"], description: "Devanagari Sovereign Header" },
+      { expected: "UNIQUE IDENTIFICATION AUTHORITY OF INDIA", badPatterns: ["UNIK IDENTIFICATION", "UNIQUE IDENTIFCATION", "AUTHORTY OF INDIA"], description: "Issuing Authority Title" },
+      { expected: "मेरा आधार, मेरी पहचान", badPatterns: ["MERI PEHCHN", "MERA ADHAR", "मेरी पेहचान"], description: "Official Aadhaar Tagline" }
+    ],
+    zones: {
+      emblem: { expected: "TOP_LEFT", label: "National Ashoka Emblem" },
+      logo: { expected: "TOP_RIGHT", label: "Aadhaar Sunburst Logo" },
+      photo: { expected: "LEFT", label: "Citizen Biometric Portrait" },
+      number: { expected: "BOTTOM_CENTER", label: "12-Digit Aadhaar UID" }
+    }
+  },
+  pan: {
+    id: "pan",
+    name: "PAN Card",
+    officialAuthority: "Income Tax Department, Government of India",
+    mandatorySpellingRules: [
+      { expected: "INCOME TAX DEPARTMENT", badPatterns: ["INCOMETAX DEPARTMENT", "INCOME TAX DEPARTMNT", "INCOME TAXX", "INCOMETAXX"], description: "Income Tax Department Title" },
+      { expected: "PERMANENT ACCOUNT NUMBER", badPatterns: ["PERMENANT ACCOUNT", "PERMANENT ACCOUT", "PERMENANT"], description: "Permanent Account Number Header" },
+      { expected: "GOVT. OF INDIA", badPatterns: ["GOVT OF INDAI", "GOVT. OF INDAI", "GOVERNMENT OF INDAI"], description: "Government Header" }
+    ],
+    zones: {
+      emblem: { expected: "TOP_LEFT", label: "National Emblem" },
+      logo: { expected: "TOP_RIGHT", label: "Income Tax Hologram / Seal" },
+      photo: { expected: "BOTTOM_LEFT", label: "Cardholder Portrait" },
+      number: { expected: "TOP_CENTER", label: "Permanent Account Number" }
+    }
+  },
+  passport: {
+    id: "passport",
+    name: "Indian Passport",
+    officialAuthority: "Ministry of External Affairs, Government of India",
+    mandatorySpellingRules: [
+      { expected: "REPUBLIC OF INDIA", badPatterns: ["REPUBLIK OF INDIA", "REPUBLIC OF INDAI", "REPUBLIK"], description: "Republic Sovereign Title" },
+      { expected: "PASSPORT", badPatterns: ["PASSPORTT", "PASSPORTD", "PASPORT"], description: "Passport Title" },
+      { expected: "MINISTRY OF EXTERNAL AFFAIRS", badPatterns: ["MINISTRY OF EXTRNAL", "EXTERNAL AFFAIRES"], description: "Ministry Header" }
+    ],
+    zones: {
+      emblem: { expected: "TOP_CENTER", label: "National Emblem" },
+      photo: { expected: "RIGHT", label: "Citizen Biometric Portrait" },
+      mrz: { expected: "BOTTOM_EDGE", label: "Machine Readable Zone (MRZ)" }
+    }
+  },
+  dl: {
+    id: "dl",
+    name: "Driving Licence",
+    officialAuthority: "Ministry of Road Transport and Highways (MoRTH)",
+    mandatorySpellingRules: [
+      { expected: "DRIVING LICENCE", badPatterns: ["DRIVNG LICENCE", "DRIVING LICNESE", "DRIVING LISENCE", "DRIVNG LICENSE"], description: "Driving Licence Title" },
+      { expected: "UNION OF INDIA", badPatterns: ["UNION OF INDAI", "UNON OF INDIA"], description: "Union Header" }
+    ],
+    zones: {
+      emblem: { expected: "TOP_LEFT", label: "State / National Emblem" },
+      photo: { expected: "RIGHT", label: "Driver Biometric Portrait" },
+      chip: { expected: "CENTER_LEFT", label: "EMV Chip / QR Code" }
+    }
+  },
+  voter: {
+    id: "voter",
+    name: "Voter ID (EPIC)",
+    officialAuthority: "Election Commission of India (ECI)",
+    mandatorySpellingRules: [
+      { expected: "ELECTION COMMISSION OF INDIA", badPatterns: ["ELECTON COMMISSION", "ELECTION COMMISION", "ELECTION COMISSION"], description: "Election Commission Title" },
+      { expected: "ELECTOR PHOTO IDENTITY CARD", badPatterns: ["ELECTOR FOTO", "IDENTITY KARD"], description: "EPIC Card Title" }
+    ],
+    zones: {
+      emblem: { expected: "TOP_LEFT_OR_CENTER", label: "ECI Ashoka Seal" },
+      photo: { expected: "LEFT", label: "Elector Portrait" },
+      number: { expected: "TOP_RIGHT", label: "EPIC Identifier Number" }
+    }
+  },
+  edu: {
+    id: "edu",
+    name: "Educational Certificate",
+    officialAuthority: "University or Academic Board",
+    mandatorySpellingRules: [
+      { expected: "UNIVERSITY", badPatterns: ["UNIVERCITY", "UNIVERSTIY", "UNIVIRSITY"], description: "University Header" },
+      { expected: "CERTIFICATE", badPatterns: ["CERTIFIKATE", "CERTIFICATTE"], description: "Certificate Title" },
+      { expected: "DEGREE", badPatterns: ["DEGREEE", "DEGRE"], description: "Degree Title" }
+    ],
+    zones: {
+      crest: { expected: "TOP_CENTER", label: "Academic Crest" },
+      photo: { expected: "TOP_RIGHT", label: "Candidate Photo" }
+    }
+  }
+};
+
+function validateOfficialLayoutAndTypography(docId, rawText, visualSignals = {}) {
+  const text = (rawText || "").toUpperCase();
+  const words = text.match(/[A-Z0-9]{3,}/g) || [];
+  const layoutViolations = [];
+  const layoutMatches = [];
+
+  const spec = OFFICIAL_DOCUMENT_LAYOUTS[docId] || OFFICIAL_DOCUMENT_LAYOUTS["aadhaar"];
+
+  // 1. Mandatory Official Typography & Spelling Check
+  let badSpelling = null;
+  for (const rule of spec.mandatorySpellingRules || []) {
+    for (const bad of rule.badPatterns) {
+      if (matchesPattern(text, bad)) {
+        badSpelling = { bad, expected: rule.expected, description: rule.description, docName: spec.name };
+        break;
+      }
+    }
+    if (badSpelling) break;
+  }
+
+  // Cross-document sovereign title typos
+  if (!badSpelling) {
+    const globalBad = [
+      { bad: "GOVERMENT OF INDIA", expected: "GOVERNMENT OF INDIA", desc: "Sovereign Header", docName: "Aadhaar / Government ID" },
+      { bad: "GOVRNMENT OF INDIA", expected: "GOVERNMENT OF INDIA", desc: "Sovereign Header", docName: "Aadhaar / Government ID" },
+      { bad: "GOVT OF INDAI", expected: "GOVT OF INDIA", desc: "Sovereign Header", docName: "Official ID" },
+      { bad: "INCOMETAX DEPARTMNT", expected: "INCOME TAX DEPARTMENT", desc: "Income Tax Department", docName: "PAN Card" },
+      { bad: "PERMENANT ACCOUNT", expected: "PERMANENT ACCOUNT", desc: "Permanent Account", docName: "PAN Card" },
+      { bad: "PERMANENT ACCOUT", expected: "PERMANENT ACCOUNT", desc: "Permanent Account", docName: "PAN Card" },
+      { bad: "REPUBLIK OF INDIA", expected: "REPUBLIC OF INDIA", desc: "Republic of India", docName: "Indian Passport" },
+      { bad: "DRIVNG LICENCE", expected: "DRIVING LICENCE", desc: "Driving Licence", docName: "Driving Licence" },
+      { bad: "DRIVING LICNESE", expected: "DRIVING LICENCE", desc: "Driving Licence", docName: "Driving Licence" },
+      { bad: "MERI PEHCHN", expected: "मेरी पहचान (Official Tagline)", desc: "Aadhaar Tagline", docName: "Aadhaar Card" },
+      { bad: "UNIVERCITY", expected: "UNIVERSITY", desc: "University Authority", docName: "Educational Certificate" },
+      { bad: "UNIVERSTIY", expected: "UNIVERSITY", desc: "University Authority", docName: "Educational Certificate" },
+      { bad: "CERTIFIKATE", expected: "CERTIFICATE", desc: "Certificate Document", docName: "Certificate" }
+    ];
+    for (const b of globalBad) {
+      if (matchesPattern(text, b.bad)) {
+        badSpelling = { bad: b.bad, expected: b.expected, description: b.desc, docName: b.docName };
+        break;
+      }
+    }
+  }
+
+  // 2. Spatial Layout & Component Position Comparison
+  // A. Aadhaar Logo vs National Emblem Check
+  if (docId === "aadhaar" || spec.id === "aadhaar") {
+    const logoOnLeft = visualSignals.logoPosition === "LEFT" ||
+      /(?:Aadhaar|Sun|Flame)?\s*Logo\s*(?:is\s*)?(?:on\s*)?(?:the\s*)?Left|Logo\s*Position[:\s]+Left|LOGO:\s*LEFT|LOGO_LEFT/i.test(text);
+
+    if (logoOnLeft) {
+      layoutViolations.push({
+        id: "aadhaar_logo_on_left",
+        component: "Aadhaar Logo & National Emblem",
+        officialPosition: "Aadhaar Logo on TOP-RIGHT, Ashoka Emblem on TOP-LEFT",
+        detectedPosition: "Aadhaar Logo detected on LEFT side (Inverted Layout)",
+        title: "Aadhaar Logo Misplaced on Left Side",
+        detail: "Official UIDAI layout specification strictly mandates the National Ashoka Emblem on TOP-LEFT and the Aadhaar Sunburst Logo on TOP-RIGHT. Finding the logo on the left indicates an inverted counterfeit template."
+      });
+    } else {
+      layoutMatches.push({
+        component: "Emblem & Logo Alignment",
+        status: "Aligned with UIDAI Specification (Ashoka Emblem Top-Left, Aadhaar Logo Top-Right)"
+      });
+    }
+  }
+
+  // B. Photo Placement (Left vs Right)
+  const faceSide = visualSignals.facePosition && visualSignals.facePosition.side
+    ? visualSignals.facePosition.side
+    : /Photo\s*(?:is\s*)?(?:on\s*)?(?:the\s*)?Right|Face\s*Position[:\s]+Right|PHOTO:\s*RIGHT/i.test(text) ? "RIGHT"
+    : /Photo\s*(?:is\s*)?(?:on\s*)?(?:the\s*)?Left|Face\s*Position[:\s]+Left|PHOTO:\s*LEFT/i.test(text) ? "LEFT"
+    : null;
+
+  const isLeftMandated = ["aadhaar", "pan", "voter"].includes(docId);
+  const isRightMandated = ["passport", "dl"].includes(docId);
+
+  if (isLeftMandated && faceSide === "RIGHT") {
+    layoutViolations.push({
+      id: "photo_misplaced_right",
+      component: "Biometric Portrait Zone",
+      officialPosition: "LEFT side (x: 4-38%)",
+      detectedPosition: "RIGHT side (Inverted Biometric Zone)",
+      title: "Citizen Portrait Misplaced on Right Side",
+      detail: `Official ${spec.name} layout strictly places the citizen biometric portrait on the LEFT side. Detected portrait on the RIGHT side indicates a non-standard or forged template.`
+    });
+  } else if (isRightMandated && faceSide === "LEFT") {
+    layoutViolations.push({
+      id: "photo_misplaced_left",
+      component: "Biometric Portrait Zone",
+      officialPosition: "RIGHT side (x: 62-96%)",
+      detectedPosition: "LEFT side (Inverted Biometric Zone)",
+      title: "Citizen Portrait Misplaced on Left Side",
+      detail: `Official ${spec.name} layout strictly places the primary portrait on the RIGHT side. Detected portrait on the LEFT side indicates a non-standard or forged template.`
+    });
+  } else if (faceSide) {
+    layoutMatches.push({
+      component: "Biometric Portrait Zone",
+      status: `Properly positioned on ${faceSide} side conforming to ${spec.name} standard`
+    });
+  }
+
+  return {
+    isValid: !badSpelling && layoutViolations.length === 0,
+    badSpelling,
+    layoutViolations,
+    layoutMatches,
+    spec
+  };
+}
+
+function classifyDocument(doc, rawText, visualSignals = {}) {
   const text = (rawText || "").toUpperCase();
   const words = text.match(/[A-Z0-9]{3,}/g) || [];
   const fields = extractDocumentDetails(rawText, doc && doc.id, doc && doc.name);
@@ -841,6 +1060,57 @@ function classifyDocument(doc, rawText) {
       },
       recommendation: "REJECT: Please submit an authentic government ID (Aadhaar, PAN, Passport, Driving Licence, Voter ID) or Educational Certificate."
     };
+  }
+
+  // 2. Official Government Layout & Typography Verification
+  const layoutCheck = validateOfficialLayoutAndTypography(doc && doc.id, rawText, visualSignals);
+  if (!layoutCheck.isValid) {
+    if (layoutCheck.badSpelling) {
+      const b = layoutCheck.badSpelling;
+      return {
+        status: "FAILED",
+        headline: "INVALID: OFFICIAL TYPOGRAPHY / SPELLING DEFECT DETECTED",
+        detected: b.docName || (doc && doc.name) || "Document",
+        confidence: 12,
+        isTampered: true,
+        typographyDefect: b,
+        fields,
+        issues: [
+          {
+            title: "CRITICAL: OFFICIAL GOVERNMENT TYPOGRAPHY DEFECT",
+            severity: "CRITICAL",
+            detail: `Spelling anomaly detected on official government document: found "${b.bad}" instead of official "${b.expected}". Official state credentials never contain typographical errors.`
+          }
+        ],
+        why: [
+          `Spelling error detected: '${b.bad}' instead of '${b.expected}' in sovereign authority title`,
+          "Official government credentials are cryptographically printed by state security presses and never contain spelling defects",
+          "Immediate indicator of counterfeit fabrication or digitally altered typography"
+        ],
+        risk: { level: "CRITICAL", reasons: ["Typographical defect in official government title", "High probability of forged or altered credential"] },
+        recommendation: "REJECT: Document contains typographical anomalies in official government nomenclature. Forgery suspected."
+      };
+    }
+
+    if (layoutCheck.layoutViolations.length > 0) {
+      return {
+        status: "FAILED",
+        headline: "INVALID: GOVERNMENT LAYOUT MISMATCH DETECTED",
+        detected: (doc && doc.name) || "Official Government Document",
+        confidence: 8,
+        isTampered: true,
+        layoutViolations: layoutCheck.layoutViolations,
+        fields,
+        issues: layoutCheck.layoutViolations.map(v => ({
+          title: "CRITICAL: " + v.title.toUpperCase(),
+          severity: "CRITICAL",
+          detail: v.detail
+        })),
+        why: layoutCheck.layoutViolations.map(v => `${v.component} layout violation: ${v.detectedPosition} (Official standard: ${v.officialPosition})`),
+        risk: { level: "CRITICAL", reasons: ["Layout orientation mismatch with statutory government specification", "Component inversion detected"] },
+        recommendation: "REJECT: Document component alignment deviates from official government layout specifications."
+      };
+    }
   }
 
   // Check for Tampered Aadhaar / Biometric Face Tampering & Government Registry Serial Violation
@@ -1161,11 +1431,157 @@ if (alteredOk) {
   tamperPassed++;
 }
 
-const totalTests = testDocuments.length + testNonDocuments.length + testUnsupportedPapers.length + 5 + 1;
-const totalPassed = passed + objPassed + paperPassed + credPassed + tamperPassed;
+
+console.log("\n=== SECTION 6: OFFICIAL GOVERNMENT TYPOGRAPHY & SPELLING DEFECT TESTS ===");
+const spellingTestCases = [
+  {
+    name: "Aadhaar Card with 'GOVERMENT OF INDIA' typo",
+    docId: "aadhaar",
+    text: `
+      भारत सरकार
+      GOVERMENT OF INDIA
+      Amartya Sen
+      जन्म तिथि / DOB: 03/11/1933
+      पुरुष / MALE
+      9876 5432 1098
+      मेरा आधार, मेरी पहचान
+    `,
+    expectedHeadline: "INVALID: OFFICIAL TYPOGRAPHY / SPELLING DEFECT DETECTED"
+  },
+  {
+    name: "PAN Card with 'INCOMETAX DEPARTMNT' typo",
+    docId: "pan",
+    text: `
+      INCOMETAX DEPARTMNT
+      GOVT. OF INDIA
+      Permanent Account Number Card
+      ABCDE1234F
+      Name: ARAVIND SWAMINATHAN
+      Father's Name: SWAMINATHAN RAMAN
+      Date of Birth: 12/04/1988
+    `,
+    expectedHeadline: "INVALID: OFFICIAL TYPOGRAPHY / SPELLING DEFECT DETECTED"
+  },
+  {
+    name: "Passport with 'REPUBLIK OF INDIA' typo",
+    docId: "passport",
+    text: `
+      REPUBLIK OF INDIA
+      PASSPORT
+      Z4829104
+      Anil Kumar
+      DOB: 14/02/2006
+      P<INDANIL<<KUMAR<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+    `,
+    expectedHeadline: "INVALID: OFFICIAL TYPOGRAPHY / SPELLING DEFECT DETECTED"
+  },
+  {
+    name: "Driving Licence with 'DRIVNG LICENCE' typo",
+    docId: "dl",
+    text: `
+      DRIVNG LICENCE
+      UNION OF INDIA
+      MH12 20180045612
+      Amitabh Joshi
+      DOB: 28/06/1991
+    `,
+    expectedHeadline: "INVALID: OFFICIAL TYPOGRAPHY / SPELLING DEFECT DETECTED"
+  },
+  {
+    name: "Aadhaar Card with 'MERI PEHCHN' tagline typo",
+    docId: "aadhaar",
+    text: `
+      भारत सरकार
+      GOVERNMENT OF INDIA
+      Amartya Sen
+      जन्म तिथि / DOB: 03/11/1933
+      पुरुष / MALE
+      9876 5432 1098
+      MERA AADHAAR, MERI PEHCHN
+    `,
+    expectedHeadline: "INVALID: OFFICIAL TYPOGRAPHY / SPELLING DEFECT DETECTED"
+  }
+];
+
+let spellingPassed = 0;
+for (const stc of spellingTestCases) {
+  const c = classifyDocument({ id: stc.docId, name: stc.name }, stc.text);
+  if (c.status === "FAILED" && c.headline === stc.expectedHeadline && c.issues.some(i => i.title.includes("TYPOGRAPHY DEFECT"))) {
+    console.log(`PASS [${stc.name}]: Accurately Flagged as ${c.status} (${c.headline}) -> Detected: "${c.typographyDefect.bad}" instead of "${c.typographyDefect.expected}"`);
+    spellingPassed++;
+  } else {
+    console.error(`FAIL [${stc.name}]: expected FAILED / ${stc.expectedHeadline}, got ${c.status} / ${c.headline}`);
+  }
+}
+
+console.log("\n=== SECTION 7: OFFICIAL GOVERNMENT LAYOUT SPATIAL COMPARISON TESTS ===");
+const layoutTestCases = [
+  {
+    name: "Aadhaar Card with Logo on Left Side (Inverted Template)",
+    docId: "aadhaar",
+    text: `
+      भारत सरकार
+      GOVERNMENT OF INDIA
+      Aadhaar Logo is on Left side
+      Amartya Sen
+      जन्म तिथि / DOB: 03/11/1933
+      पुरुष / MALE
+      9876 5432 1098
+      मेरा आधार, मेरी पहचान
+    `,
+    visualSignals: { logoPosition: "LEFT" },
+    expectedViolationId: "aadhaar_logo_on_left"
+  },
+  {
+    name: "Aadhaar Card with Photo on Right Side (Inverted Biometric Zone)",
+    docId: "aadhaar",
+    text: `
+      भारत सरकार
+      GOVERNMENT OF INDIA
+      Amartya Sen
+      जन्म तिथि / DOB: 03/11/1933
+      पुरुष / MALE
+      9876 5432 1098
+      मेरा आधार, मेरी पहचान
+      Photo on Right side
+    `,
+    visualSignals: { facePosition: { side: "RIGHT" } },
+    expectedViolationId: "photo_misplaced_right"
+  },
+  {
+    name: "Indian Passport with Photo on Left Side (ICAO Inversion)",
+    docId: "passport",
+    text: `
+      REPUBLIC OF INDIA
+      PASSPORT
+      Z4829104
+      Anil Kumar
+      DOB: 14/02/2006
+      Photo on Left side
+      P<INDANIL<<KUMAR<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+    `,
+    visualSignals: { facePosition: { side: "LEFT" } },
+    expectedViolationId: "photo_misplaced_left"
+  }
+];
+
+let layoutPassed = 0;
+for (const ltc of layoutTestCases) {
+  const c = classifyDocument({ id: ltc.docId, name: ltc.name }, ltc.text, ltc.visualSignals);
+  const hasExpectedViolation = c.layoutViolations && c.layoutViolations.some(v => v.id === ltc.expectedViolationId);
+  if (c.status === "FAILED" && c.headline === "INVALID: GOVERNMENT LAYOUT MISMATCH DETECTED" && hasExpectedViolation) {
+    console.log(`PASS [${ltc.name}]: Accurately Flagged as ${c.status} (${c.headline}) -> ${c.layoutViolations[0].detail}`);
+    layoutPassed++;
+  } else {
+    console.error(`FAIL [${ltc.name}]: expected layout violation ${ltc.expectedViolationId}, got ${JSON.stringify(c.layoutViolations)}`);
+  }
+}
+
+const totalTests = testDocuments.length + testNonDocuments.length + testUnsupportedPapers.length + 5 + 1 + spellingTestCases.length + layoutTestCases.length;
+const totalPassed = passed + objPassed + paperPassed + credPassed + tamperPassed + spellingPassed + layoutPassed;
 console.log(`\nResults: ${totalPassed} / ${totalTests} tests passed.`);
 if (totalPassed === totalTests) {
-  console.log("ALL TESTS (GOV DOCS + RANDOM OBJECTS + NOTEBOOK PAPERS + CREDENTIAL IDS + TAMPERED DEMO AADHAAR) PASSED WITH 100% ACCURACY!");
+  console.log("ALL TESTS (GOV DOCS + RANDOM OBJECTS + NOTEBOOK PAPERS + CREDENTIAL IDS + TAMPERED DEMO AADHAAR + SPELLING GUARDS + LAYOUT COMPARISON) PASSED WITH 100% ACCURACY!");
 } else {
   process.exit(1);
 }
