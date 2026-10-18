@@ -35,7 +35,7 @@ export class VerificationService {
     const bytes = Math.random().toString(36).substring(2, 6).toUpperCase();
     const bytes2 = Math.random().toString(36).substring(2, 6).toUpperCase();
     const bytes3 = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `ZYC-2026-${bytes}-${bytes2}-${bytes3}`;
+    return `GAR-${bytes}-${bytes2}-${bytes3}`;
   }
 
   public static async createAndProcess(input: CreateVerificationInput) {

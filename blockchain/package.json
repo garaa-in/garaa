@@ -1,0 +1,29 @@
+{
+  "name": "garaa-blockchain",
+  "version": "1.0.0",
+  "description": "Garaa Credential Registry Smart Contracts and Anchoring Module",
+  "main": "scripts/deploy.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "node": "hardhat node",
+    "verify-hash": "node scripts/verify-credential.js"
+  },
+  "keywords": [
+    "garaa",
+    "blockchain",
+    "ethereum",
+    "hardhat",
+    "smart-contracts",
+    "identity-anchoring"
+  ],
+  "author": "Garaa Security Systems",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.0",
+    "hardhat": "^2.22.0"
+  }
+}

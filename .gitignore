@@ -33,3 +33,10 @@ yarn-error.log*
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Blockchain artifacts
+blockchain/artifacts/
+blockchain/cache/
+blockchain/coverage/
+blockchain/coverage.json
+blockchain/deployment-info.json
