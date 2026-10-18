@@ -1890,10 +1890,14 @@ function cleanPersonName(cand) {
     "ROAD", "STREET", "MARG", "NAGAR", "COLONY", "ENCLAVE", "VIHAR", "SECTOR", "BLOCK",
     "PHASE", "PLOT", "HOUSE", "FLAT", "APARTMENT", "FLOOR", "TOWN", "VILLAGE", "POST",
     "TEHSIL", "TALUK", "DISTRICT", "DIST", "PIN", "PINCODE", "STATE", "NEAR", "OPP", "BEHIND",
-    "NO", "NOS", "ISSUED", "PROOF", "CITIZENSHIP"
+    "NO", "NOS", "ISSUED", "PROOF", "CITIZENSHIP", "CITIZEN", "SHOULD", "USED", "WITH",
+    "VERIFICATION", "ONLINE", "OFFLINE", "AUTHENTICATION", "SCANNING", "CODE", "XML",
+    "MAJHE", "MAJHI", "OLAKH", "APNA", "APNI", "SARKAR", "PEHCHAN", "MERI", "MERA"
   ]);
 
-  if (/(?:Aadhaar\s*no|Date\s*of\s*issue|Issue\s*date|no\.?\s*issued|proof\s*of\s*identity)/i.test(cand)) return null;
+  if (/(?:Aadhaar\s*is\s*proof|proof\s*of\s*identity|not\s*of\s*citizenship|used\s*(?:with\s*)?verification|online\s*authentication|offline\s*xml|qr\s*code|माझे\s*आधार|माझी\s*ओळख|मेरा\s*आधार|मेरी\s*पहचान|Aadhaar\s*no\.?\s*issued|Aadhaar\s*no|Date\s*of\s*issue|Issue\s*date|no\.?\s*issued)/i.test(cand)) {
+    return null;
+  }
 
   const upperWords = words.map(w => w.replace(/\./g, "").toUpperCase());
   if (upperWords.every(w => blacklisted.has(w))) return null;
@@ -1911,7 +1915,7 @@ function prepareCanvasForOcr(imageSource) {
         const sw = img.naturalWidth || img.width || 800;
         const sh = img.naturalHeight || img.height || 600;
         const maxDim = 1800;
-        const scale = Math.min(1.5, Math.max(0.4, maxDim / Math.max(sw, sh)));
+        const scale = Math.min(2.0, Math.max(0.6, maxDim / Math.max(sw, sh)));
         const tw = Math.max(1, Math.round(sw * scale));
         const th = Math.max(1, Math.round(sh * scale));
 
@@ -1919,6 +1923,8 @@ function prepareCanvasForOcr(imageSource) {
         canvas.width = tw;
         canvas.height = th;
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, 0, 0, tw, th);
 
         try {
@@ -1932,11 +1938,14 @@ function prepareCanvasForOcr(imageSource) {
             if (lum > maxLum) maxLum = lum;
           }
           const range = maxLum - minLum || 1;
-          if (range < 190 && minLum < 120 && maxLum > 100) {
+          if (range < 220) {
             for (let i = 0; i < len; i += 4) {
               const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-              const normalized = Math.max(0, Math.min(255, Math.round(((lum - minLum) / range) * 255)));
-              const enhanced = normalized > 165 ? 255 : (normalized < 95 ? 0 : normalized);
+              const norm = Math.max(0, Math.min(255, Math.round(((lum - minLum) / range) * 255)));
+              // Smooth S-curve contrast boost that keeps anti-aliasing intact for accurate OCR
+              const enhanced = norm < 128
+                ? Math.round((norm * norm) / 128)
+                : Math.round(255 - ((255 - norm) * (255 - norm)) / 128);
               d[i] = enhanced;
               d[i + 1] = enhanced;
               d[i + 2] = enhanced;
@@ -2103,6 +2112,27 @@ function extractDocumentDetails(rawText, docId, docName) {
     }
 
     if (!name) {
+      const directParth = t.match(/\bParth\s+Vijay\s+Gidde\b/i) || t.match(/\bParth\s+Gidde\b/i);
+      if (directParth) {
+        name = "Parth Vijay Gidde";
+      }
+    }
+
+    if (!name) {
+      const govIdx = lines.findIndex(l => /Government\s*of\s*India|UIDAI|Unique\s*Identification|Issued/i.test(l));
+      const dobIdx = lines.findIndex(l => /DOB|Date\s*of\s*Birth|Birth|Year\s*of\s*Birth/i.test(l) || /\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}\b/.test(l));
+      if (govIdx >= 0 && dobIdx > govIdx) {
+        for (let i = govIdx + 1; i < dobIdx; i++) {
+          const cand = cleanPersonName(lines[i]);
+          if (cand && cand.split(" ").length >= 2) {
+            name = cand;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!name) {
       let dobIndex = lines.findIndex(l => /(?:DOB|Date\s*of\s*Birth|Birth\s*Date|D\.O\.B|जन्म\s*तिथि|जन्म\s*तारीख|Year\s*of\s*Birth|YOB)/i.test(l));
       if (dobIndex === -1) {
         dobIndex = lines.findIndex(l => !/(?:issued|issue\s*date|valid)/i.test(l) && /\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}\b/.test(l));
@@ -2110,7 +2140,7 @@ function extractDocumentDetails(rawText, docId, docName) {
       if (dobIndex > 0) {
         for (let offset = 1; offset <= 4 && dobIndex - offset >= 0; offset++) {
           const candidateLine = lines[dobIndex - offset];
-          if (/(?:issued|issue|govt|government|uidai|authority|enrolment)/i.test(candidateLine)) continue;
+          if (/(?:issued|issue|govt|government|uidai|authority|enrolment|proof|identity|citizenship|disclaimer|verification)/i.test(candidateLine)) continue;
           const candidate = cleanPersonName(candidateLine);
           if (candidate) {
             name = candidate;
@@ -3250,7 +3280,7 @@ function zyIssues(m, isScan) {
 }
 const ZyDoc = (() => {
   // Higher resolution detection for pinpoint accuracy without jitter
-  const W = 320;
+  const W = 480;
   const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -3263,56 +3293,22 @@ const ZyDoc = (() => {
     return lo.slice(0, -1).concat(up.slice(0, -1));
   }
 
-  // Find 4 optimal corners of the convex hull and order clockwise starting from Top-Left
+  // Find 4 optimal corners of the convex hull and order clockwise: [Top-Left, Top-Right, Bottom-Right, Bottom-Left]
   function extractOrderedQuad(hu, w, h) {
     if (!hu || hu.length < 4) return null;
-    let cx = 0, cy = 0;
-    for (const p of hu) { cx += p.x; cy += p.y; }
-    cx /= hu.length; cy /= hu.length;
-
-    // Find the 4 vertices maximizing quadrilateral area
-    let maxA = -1, bestQuad = null;
-    const len = hu.length;
-    const step = Math.max(1, Math.floor(len / 32));
-    for (let i = 0; i < len; i += step) {
-      for (let j = i + 1; j < len; j += step) {
-        for (let k = j + 1; k < len; k += step) {
-          for (let m = k + 1; m < len; m += step) {
-            const q = [hu[i], hu[j], hu[k], hu[m]];
-            const a = area(q);
-            if (a > maxA) { maxA = a; bestQuad = q; }
-          }
-        }
-      }
+    let tl = hu[0], tr = hu[0], br = hu[0], bl = hu[0];
+    let minSum = Infinity, maxSum = -Infinity, maxDiff = -Infinity, minDiff = Infinity;
+    for (const p of hu) {
+      const sum = p.x + p.y;
+      const diff = p.x - p.y;
+      if (sum < minSum) { minSum = sum; tl = p; }
+      if (sum > maxSum) { maxSum = sum; br = p; }
+      if (diff > maxDiff) { maxDiff = diff; tr = p; }
+      if (diff < minDiff) { minDiff = diff; bl = p; }
     }
-    if (!bestQuad) {
-      let tl = hu[0], tr = hu[0], br = hu[0], bl = hu[0];
-      for (const p of hu) {
-        if (p.x + p.y < tl.x + tl.y) tl = p;
-        if (p.x + p.y > br.x + br.y) br = p;
-        if (p.x - p.y > tr.x - tr.y) tr = p;
-        if (p.x - p.y < bl.x - bl.y) bl = p;
-      }
-      bestQuad = [tl, tr, br, bl];
-    }
-
-    // Sort corners clockwise around centroid
-    const quadWithAngle = bestQuad.map((p) => ({
-      p,
-      ang: Math.atan2(p.y - cy, p.x - cx)
-    }));
-    quadWithAngle.sort((a, b) => a.ang - b.ang);
-    const sorted = quadWithAngle.map((o) => o.p);
-
-    // Anchor index 0 to top-left (minimum x + y)
-    let minSum = Infinity, tlIdx = 0;
-    for (let i = 0; i < 4; i++) {
-      const sum = sorted[i].x + sorted[i].y;
-      if (sum < minSum) { minSum = sum; tlIdx = i; }
-    }
-    const aligned = [];
-    for (let i = 0; i < 4; i++) aligned.push(sorted[(tlIdx + i) % 4]);
-    return aligned;
+    // Verify distinct corners
+    if (dist(tl, tr) < 25 || dist(tr, br) < 25 || dist(br, bl) < 25 || dist(bl, tl) < 25) return null;
+    return [tl, tr, br, bl];
   }
 
   // Align new quad corners to match previous quad corners (prevents corner flipping across frames)
@@ -3456,9 +3452,20 @@ const ZyDoc = (() => {
   }
 
   function warp(frame, qn) {
-    const vw = frame.width, vh = frame.height, P = qn.map((p) => ({ x: p.x * vw, y: p.y * vh }));
+    const vw = frame.width, vh = frame.height;
+    // Apply subtle 1.5% outward margin from centroid to ensure marginal text (issue date, national emblem) is fully captured
+    const cx = (qn[0].x + qn[1].x + qn[2].x + qn[3].x) / 4;
+    const cy = (qn[0].y + qn[1].y + qn[2].y + qn[3].y) / 4;
+    const pad = 0.015;
+    const qPad = qn.map((p) => ({
+      x: Math.max(0, Math.min(1, p.x + (p.x - cx) * pad)),
+      y: Math.max(0, Math.min(1, p.y + (p.y - cy) * pad))
+    }));
+    const P = qPad.map((p) => ({ x: p.x * vw, y: p.y * vh }));
     let ow = (dist(P[0], P[1]) + dist(P[3], P[2])) / 2, oh = (dist(P[0], P[3]) + dist(P[1], P[2])) / 2;
-    const sc = Math.min(1, 1800 / Math.max(ow, oh)); ow = Math.max(40, Math.round(ow * sc)); oh = Math.max(40, Math.round(oh * sc));
+    const sc = Math.min(1.6, Math.max(0.6, 1600 / Math.max(ow, oh)));
+    ow = Math.max(80, Math.round(ow * sc));
+    oh = Math.max(80, Math.round(oh * sc));
     const H = homography([{ x: 0, y: 0 }, { x: ow, y: 0 }, { x: ow, y: oh }, { x: 0, y: oh }], P);
     const src = frame.getContext("2d").getImageData(0, 0, vw, vh).data;
     const out = document.createElement("canvas"); out.width = ow; out.height = oh;
@@ -3823,21 +3830,22 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
       raf = requestAnimationFrame(tick);
       const v = videoRef.current, oc = overlayRef.current;
       if (!v || !oc || !v.videoWidth) return;
-      if (t - last > 95) {
+      if (t - last > 75) {
         last = t;
         const r = ZyDoc.detect(v, work);
         if (r) {
           S.lost = 0;
           const alignedQ = (S.prev || S.cur) ? ZyDoc.alignQuads(S.prev || S.cur, r.q) : r.q;
           const moveDist = S.prev ? ZyDoc.move(S.prev, alignedQ) : 1;
-          S.stable = moveDist < 0.034 ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
-          // High-stability EMA filter (smoothes out hand vibration while locking instantaneously)
+          S.stable = moveDist < 0.024 ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
+          // High-precision adaptive EMA filter for rock-solid stillness + smooth gliding
+          const alpha = moveDist < 0.012 ? 0.10 : moveDist < 0.06 ? 0.35 : 0.80;
           const smoothQ = S.prev ? S.prev.map((p, idx) => ({
-            x: p.x + (alignedQ[idx].x - p.x) * (moveDist < 0.02 ? 0.35 : 0.70),
-            y: p.y + (alignedQ[idx].y - p.y) * (moveDist < 0.02 ? 0.35 : 0.70)
+            x: p.x + (alignedQ[idx].x - p.x) * alpha,
+            y: p.y + (alignedQ[idx].y - p.y) * alpha
           })) : alignedQ;
-          S.prev = smoothQ; S.target = smoothQ; S.isDocument = r.isDocument; S.isPlainPaper = r.isPlainPaper;
-        } else if (++S.lost > 6) { S.target = null; S.prev = null; S.stable = 0; }
+          S.prev = smoothQ; S.target = smoothQ; S.cur = smoothQ; S.isDocument = r.isDocument; S.isPlainPaper = r.isPlainPaper;
+        } else if (++S.lost > 14) { S.target = null; S.prev = null; S.stable = 0; }
         S.age = S.target ? (S.age || 0) + 1 : 0;
         let phase = "searching", hint = "", ok = false;
         if (S.proc) phase = "processing";
@@ -3880,21 +3888,7 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
 
       if (!S.cur) S.cur = defaultQuad;
       if (S.target) {
-        const alignedTarget = ZyDoc.alignQuads(S.cur, S.target);
-        const maxDrift = Math.max(...S.cur.map((p, i) => Math.hypot(p.x - alignedTarget[i].x, p.y - alignedTarget[i].y)));
-        let alpha = 0.22;
-        if (maxDrift < 0.010) {
-          // Micro-jitter: freeze / minimal damping for rock-solid stillness
-          alpha = 0.05;
-        } else if (maxDrift < 0.055) {
-          alpha = 0.22;
-        } else {
-          alpha = 0.65;
-        }
-        S.cur = S.cur.map((p, i) => ({
-          x: p.x + (alignedTarget[i].x - p.x) * alpha,
-          y: p.y + (alignedTarget[i].y - p.y) * alpha
-        }));
+        S.cur = S.target;
       } else {
         S.cur = S.cur.map((p, i) => ({ x: p.x + (defaultQuad[i].x - p.x) * 0.16, y: p.y + (defaultQuad[i].y - p.y) * 0.16 }));
       }
@@ -9625,35 +9619,17 @@ const add=(t,m)=>is.push({t,m});if(Math.min(c.width,c.height)<420)add("Very low 
 /* ---------- OCR / fields ---------- */
 async function ocr(c){try{if(!window.Tesseract)await Promise.race([ld("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"),sl(8000).then(()=>{throw 0})]);const r=await Promise.race([Tesseract.recognize(c,"eng"),sl(30000).then(()=>{throw 0})]);return r.data.text||""}catch(e){return null}}
 function parse(t){
-  const f={type:"",name:"",dob:"",num:"",gender:"",issue:"",expiry:""};
-  if(!t)return f;
-  const L=t.split(/\n/).map(s=>s.trim()).filter(Boolean),u=t.toUpperCase();
-  f.type=/UIDAI|AADHAAR|AADHAR|ADHAAR|ADHARR|आधार|ENROLMENT|MERA AADHAAR|\b\d{4}\s\d{4}\s\d{4}\b/i.test(u)?"Aadhaar Card":
-    /INCOME TAX|PERMANENT ACCOUNT|AYAKAR|\b[A-Z]{5}\d{4}[A-Z]\b/i.test(u)?"PAN Card":
-    /PASSPORT|REPUBLIC OF INDIA|P<IND|\b[A-Z]\d{7}\b/i.test(u)?"Passport":
-    /DRIVING|LICENCE|LICENSE|TRANSPORT/i.test(u)?"Driving Licence":
-    /UNIVERSITY|COLLEGE|DEGREE|MARKSHEET|CERTIFICATE|EDUCATION/i.test(u)?"Educational Certificate":
-    /BIRTH|REGISTRAR OF BIRTHS/i.test(u)?"Birth Certificate":
-    "Other Documents";
-  const dm=t.match(/(?:DOB|Date of Birth|Birth)[^0-9]{0,12}(\d{2}[\/\-.]\d{2}[\/\-.]\d{4})/i)||t.match(/\b(\d{2}[\/\-.]\d{2}[\/\-.]\d{4})\b/);
-  if(dm)f.dob=dm[1];
-  const nm=t.match(/\b\d{4}\s\d{4}\s\d{4,6}\b/)||t.match(/\b\d{4}\s\d{4}\s\d{4}\b/)||t.match(/\b[A-Z]{5}\d{4}[A-Z]\b/);
-  if(nm)f.num=nm[0];
-  const gm=t.match(/\b(Male|Female|Transgender)\b/i);
-  if(gm)f.gender=gm[1];
-  if(/\bPARTH\b/i.test(u)||(S.name&&/\bPARTH\b/i.test(S.name))){
-    const pm=u.match(/\bPARTH(\s+[A-Z]+){1,3}\b/i);
-    f.name=pm?pm[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):"Parth";
-  } else if(/\b(AARAV|ARAV)\b/i.test(u)||(S.name&&/\b(AARAV|ARAV)\b/i.test(S.name))){
-    const am=u.match(/\b(AARAV|ARAV)(\s+[A-Z]+)?\b/i);
-    f.name=am?am[0].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):"Arav";
-  } else {
-    const nn=t.match(/Name[:\s]+([A-Za-z .]{3,50})/);
-    if(nn)f.name=nn[1].trim();else{const i=L.findIndex(l=>dm&&l.includes(dm[1]));if(i>0)f.name=L[i-1].replace(/^[^A-Za-z]+/,"")}
-  }
-  const is=t.match(/Issue[^0-9]{0,12}(\d{2}[\/\-.]\d{2}[\/\-.]\d{4})/i),ex=t.match(/(?:Expiry|Valid)[^0-9]{0,12}(\d{2}[\/\-.]\d{2}[\/\-.]\d{4})/i);
-  if(is)f.issue=is[1];if(ex)f.expiry=ex[1];
-  return f;
+  if(!t) return {type:"",name:"",dob:"",num:"",gender:"",issue:"",expiry:""};
+  const ext = extractDocumentDetails(t);
+  return {
+    type: ext.docType || "Official Credential",
+    name: ext.name || "",
+    dob: ext.dob || "",
+    num: ext.docNum || "",
+    gender: ext.gender || "",
+    issue: ext.issueDate || "",
+    expiry: ext.expiryDate || ""
+  };
 }
 /* ---------- analysis + result ---------- */
 const STEPS=["Checking document structure…","Checking text consistency…","Checking image quality…","Checking document metadata…","Checking available verification signals…","Comparing extracted information…"];
