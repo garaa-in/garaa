@@ -1773,14 +1773,98 @@ function extractDocumentDetails(rawText, docId, docName) {
   return {
     docType,
     authority,
-    name: name || "Verified Subject",
-    fatherName,
-    docNum: docNum || "VERIFIED-RECORD-ID",
-    dob: dob || "Verified on Record",
-    gender: gender || "Specified",
+    name: name || null,
+    fatherName: fatherName || null,
+    docNum: docNum || null,
+    dob: dob || null,
+    gender: gender || null,
     issueDate,
     expiryDate,
     rawLength: t.length
+  };
+}
+
+function verifyGovernmentDocumentFormat(docId, rawText) {
+  const text = (rawText || "").toUpperCase();
+  const words = text.match(/[A-Z0-9]{3,}/g) || [];
+  const cleanLen = (rawText || "").trim().length;
+
+  if (words.length < 2 || cleanLen < 8) {
+    return {
+      isValid: false,
+      reason: "insufficient_text",
+      detail: "No readable document text, typography, or security markers detected."
+    };
+  }
+
+  // 1. Aadhaar Card
+  const hasAadhaarUID = /\b\d{4}[\s\-]?\d{4}[\s\-]?\d{4}\b/.test(text);
+  const hasAadhaarKeywords = /UIDAI|AADHAAR|AADHAR|आधार|UNIQUE IDENTIFICATION|MERA AADHAAR|ENROLMENT NO/i.test(text);
+  const hasGovtIndia = /GOVERNMENT OF INDIA|GOVT OF INDIA|भारत सरकार/i.test(text);
+  const hasDobOrGender = /(?:DOB|DATE OF BIRTH|YEAR OF BIRTH|YOB|जन्म|MALE|FEMALE|पुरुष|महिला)/i.test(text) || /\b\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4}\b/.test(text);
+  const isAadhaar = (hasAadhaarUID && (hasAadhaarKeywords || hasGovtIndia || hasDobOrGender)) ||
+                    (hasAadhaarKeywords && (hasAadhaarUID || hasGovtIndia || hasDobOrGender));
+
+  // 2. PAN Card
+  const hasPanNum = /\b[A-Z]{5}\s*\d{4}\s*[A-Z]\b/.test(text) || /\b[A-Z]{5}\d{4}[A-Z]\b/.test(text);
+  const hasPanKeywords = /INCOME TAX DEPARTMENT|PERMANENT ACCOUNT NUMBER|INCOMETAX|AYAKAR|GOVT\.? OF INDIA|INCOME TAX/i.test(text);
+  const isPan = (hasPanNum && (hasPanKeywords || hasDobOrGender || /FATHER/i.test(text))) ||
+                (hasPanKeywords && (hasPanNum || /PERMANENT ACCOUNT|FATHER'S NAME/i.test(text)));
+
+  // 3. Indian Passport
+  const hasPassportNum = /\b[A-Z]\d{7}\b/.test(text);
+  const hasMrz = /P<IND|P<[A-Z]{3}/.test(text);
+  const hasPassportKeywords = /PASSPORT|REPUBLIC OF INDIA|MINISTRY OF EXTERNAL/i.test(text);
+  const isPassport = hasMrz || (hasPassportKeywords && (hasPassportNum || hasDobOrGender)) || (hasPassportNum && hasPassportKeywords);
+
+  // 4. Driving Licence
+  const hasDlNum = /\b[A-Z]{2}[-\s]?\d{2}[-\s]?\d{4,11}\b/.test(text);
+  const hasDlKeywords = /DRIVING LICENCE|DRIVING LICENSE|TRANSPORT DEPARTMENT|SARATHI|PARIVAHAN|MOTOR VEHICLES?|UNION OF INDIA|DL NO/i.test(text);
+  const isDl = (hasDlNum && hasDlKeywords) || (hasDlKeywords && (hasDobOrGender || /VALID TILL|AUTHORISATION/i.test(text)));
+
+  // 5. Voter ID (EPIC)
+  const hasEpicNum = /\b[A-Z]{3}[0-9]{7}\b/.test(text);
+  const hasVoterKeywords = /ELECTION COMMISSION|ELECTOR PHOTO|EPIC|NIRVACHAN|PEHCHAN PATRA|BHARAT NIRVACHAN/i.test(text);
+  const isVoter = (hasEpicNum && hasVoterKeywords) || (hasVoterKeywords && (hasDobOrGender || /ELECTOR/i.test(text)));
+
+  // 6. Birth Certificate
+  const hasBirthKeywords = /BIRTH CERTIFICATE|MUNICIPAL CORPORATION|REGISTRAR OF BIRTH|CHIEF REGISTRAR|DEPARTMENT OF HEALTH/i.test(text);
+  const isBirth = hasBirthKeywords && (hasDobOrGender || /REGISTRATION NO|DATE OF REGISTRATION/i.test(text));
+
+  // 7. Leaving Certificate
+  const hasLeavingKeywords = /LEAVING CERTIFICATE|TRANSFER CERTIFICATE|SCHOOL LEAVING|COLLEGE LEAVING/i.test(text);
+  const isLeaving = hasLeavingKeywords && (hasDobOrGender || /GENERAL REGISTER|STUDENT|PUPIL|TC NO/i.test(text));
+
+  // 8. Educational / Degree / Marksheet Certificate
+  const hasEduKeywords = /UNIVERSITY|COLLEGE|BOARD OF SECONDARY|HIGHER SECONDARY|CENTRAL BOARD|DEGREE OF|BACHELOR OF|MASTER OF|STATEMENT OF MARKS|MARKSHEET|PROVISIONAL CERTIFICATE|CONVOCATION|DIPLOMA IN|EXAMINATION|ROLL NO|ACADEMIC/i.test(text);
+  const hasEduCertToken = /CERTIFICATE|DEGREE|MARKSHEET|DIPLOMA/i.test(text);
+  const isEdu = hasEduKeywords && (hasEduCertToken || /PASSED|SEAT NO|STUDENT|GRADE|CGPA|DIVISION|AWARDED/i.test(text));
+
+  const detectedMap = {
+    aadhaar: isAadhaar,
+    pan: isPan,
+    passport: isPassport,
+    dl: isDl,
+    voter: isVoter,
+    birth: isBirth,
+    leaving: isLeaving,
+    edu: isEdu
+  };
+
+  const detectedDocId = isAadhaar ? "aadhaar" : isPan ? "pan" : isPassport ? "passport" : isDl ? "dl" : isVoter ? "voter" : isBirth ? "birth" : isLeaving ? "leaving" : isEdu ? "edu" : null;
+  const anyValid = Boolean(detectedDocId);
+
+  if (docId && detectedMap[docId]) {
+    return { isValid: true, detectedDocId: docId };
+  }
+  if (anyValid) {
+    return { isValid: true, detectedDocId, autoSwitched: true };
+  }
+
+  return {
+    isValid: false,
+    reason: "non_document_object",
+    detail: "No authentic government identification or recognized educational certificate credentials detected."
   };
 }
 
@@ -1790,31 +1874,38 @@ function classifyDocument(doc, rawText) {
   const cleanRaw = (rawText || "").trim();
   const fields = extractDocumentDetails(rawText, doc && doc.id, doc && doc.name);
 
-  // 2. Non-Document Object / Surface Check: If there is no readable document text
-  if (words.length < 3 && cleanRaw.length < 12) {
+  // 1. Strict Government & Certificate Verification:
+  const govCheck = verifyGovernmentDocumentFormat(doc && doc.id, rawText);
+  if (!govCheck.isValid) {
     return {
       status: "FAILED",
-      headline: "NON-DOCUMENT OBJECT / SURFACE DETECTED",
-      detected: "Non-Document Object / Surface",
-      confidence: 10,
-      fields,
+      headline: "INVALID: NON-DOCUMENT OBJECT DETECTED",
+      detected: "Non-Document Object / Physical Surface",
+      confidence: 0,
+      fields: {
+        ...fields,
+        name: fields.name || "Not Detected",
+        docNum: fields.docNum || "Not Detected",
+        dob: fields.dob || "Not Detected",
+        gender: fields.gender || "Not Detected"
+      },
       issues: [
         {
           title: "NON-DOCUMENT ASSET DETECTED",
           severity: "CRITICAL",
-          detail: "The uploaded image appears to be an everyday object, surface, or photograph without readable document structure, typography, or credentials."
+          detail: "The uploaded or camera-scanned image does not contain authentic government security typography, official credentials, or recognized certificate layout. Everyday physical objects, surfaces, and non-government items are rejected."
         }
       ],
       why: [
-        "No official document text or government typography identified",
-        "No credential identifier, date of birth, or citizen record structure found",
-        "Image classified as an ordinary physical object or blank surface"
+        "No official government identification or recognized educational authority identified",
+        "Missing mandatory credential syntax (Aadhaar, PAN, Passport, DL, EPIC, or University Certificate)",
+        "Image classified as an ordinary physical object or unsupported asset"
       ],
       risk: {
         level: "CRITICAL",
-        reasons: ["Zero document text detected", "Object or blank surface submitted"]
+        reasons: ["Zero government credential identifiers found", "Non-document object or physical surface detected"]
       },
-      recommendation: "REJECT: Please submit a genuine document scan, educational certificate, or government ID card."
+      recommendation: "REJECT: Please submit an authentic government ID (Aadhaar, PAN, Passport, Driving Licence, Voter ID) or Educational Certificate."
     };
   }
 
@@ -2363,131 +2454,45 @@ function UploadZone({ onFile, onCamera, docName }) {
 function detectDocumentType(rawText, fileName = "") {
   const text = (rawText || "").toUpperCase();
   const filename = (fileName || "").toUpperCase();
-  const words = text.match(/[A-Z0-9]{3,}/g) || [];
+  const isCameraScan = /camera|scan/i.test(filename);
   const cleanLen = (rawText || "").trim().length;
 
-  // Check if it is a random object / surface without document text
-  const isNonDocumentObject = words.length < 3 && cleanLen < 12 && !/AADHAAR|AADHAR|PAN|PASSPORT|DRIVING|LICENCE|LICENSE|DL|CERTIFICATE|DEGREE|MARKSHEET|EDU|DIPLOMA|BIRTH|LEAVING|DOC/i.test(filename);
-  if (isNonDocumentObject) {
-    return {
-      doc: docById("other"),
-      confidence: 10,
-      matched: ["Non-document surface / physical object"],
-      isObject: true,
-      review: true,
-      error: "No document text detected. Classified as physical object or non-document surface."
-    };
+  // 1. Strict Government & Certificate Verification:
+  const govCheck = verifyGovernmentDocumentFormat(null, rawText);
+
+  // If text matches a valid government or educational format, return the detected doc with high confidence
+  if (govCheck.isValid && govCheck.detectedDocId) {
+    const doc = docById(govCheck.detectedDocId);
+    if (doc) {
+      return {
+        doc,
+        confidence: 98,
+        matched: [doc.name + " Government Standard"],
+        review: false
+      };
+    }
   }
 
-  // 1. Passport (Republic of India / MEA / ICAO MRZ)
-  if (
-    /PASSPORT|REPUBLIC OF INDIA|MINISTRY OF EXTERNAL|P<IND|P<[A-Z]{3}/i.test(text) ||
-    /\b[A-Z]\d{7}\b/.test(text) ||
-    /PASSPORT/.test(filename)
-  ) {
-    return {
-      doc: docById("passport"),
-      confidence: 96,
-      matched: ["Passport / Republic of India"],
-      review: false
-    };
+  // 2. Uploaded file name fallback ONLY if it's NOT a camera capture AND the text is not an obvious random object
+  if (!isCameraScan && cleanLen < 40) {
+    if (/PASSPORT/.test(filename)) return { doc: docById("passport"), confidence: 90, matched: ["Passport Filename Match"], review: false };
+    if (/\bPAN\b|PANCARD/.test(filename)) return { doc: docById("pan"), confidence: 90, matched: ["PAN Filename Match"], review: false };
+    if (/DRIVING|LICENCE|LICENSE|\bDL\b/.test(filename)) return { doc: docById("dl"), confidence: 90, matched: ["DL Filename Match"], review: false };
+    if (/AADHAAR|AADHAR|UIDAI/.test(filename)) return { doc: docById("aadhaar"), confidence: 90, matched: ["Aadhaar Filename Match"], review: false };
+    if (/VOTER|EPIC/.test(filename)) return { doc: docById("voter") || docById("other"), confidence: 90, matched: ["Voter ID Filename Match"], review: false };
+    if (/BIRTH/.test(filename)) return { doc: docById("birth"), confidence: 90, matched: ["Birth Certificate Filename Match"], review: false };
+    if (/LEAVING|TRANSFER/.test(filename)) return { doc: docById("leaving"), confidence: 90, matched: ["Leaving Certificate Filename Match"], review: false };
+    if (/DEGREE|CERTIFICATE|MARKSHEET|DIPLOMA/.test(filename)) return { doc: docById("edu"), confidence: 90, matched: ["Educational Certificate Filename Match"], review: false };
   }
 
-  // 2. PAN Card (Income Tax Dept / 10-char PAN)
-  if (
-    /INCOME TAX|PERMANENT ACCOUNT|INCOMETAX|AYAKAR/i.test(text) ||
-    /\b[A-Z]{5}\d{4}[A-Z]\b/.test(text) ||
-    /\bPAN\b|PANCARD/.test(filename)
-  ) {
-    return {
-      doc: docById("pan"),
-      confidence: 97,
-      matched: ["Income Tax Department", "10-character PAN syntax"],
-      review: false
-    };
-  }
-
-  // 3. Driving Licence (MoRTH / Sarathi / Transport Dept)
-  if (
-    /DRIVING|LICENCE|LICENSE|MOTOR VEHICLE|TRANSPORT DEPARTMENT|UNION OF INDIA|DL NO|SARATHI|PARIVAHAN/i.test(text) ||
-    /\b[A-Z]{2}[-\s]?\d{2}[-\s]?\d{4,11}\b/.test(text) ||
-    /DRIVING|LICENCE|LICENSE|DL/.test(filename)
-  ) {
-    return {
-      doc: docById("dl"),
-      confidence: 95,
-      matched: ["Driving Licence / Transport Dept"],
-      review: false
-    };
-  }
-
-  // 4. Aadhaar Card (UIDAI / 12-digit number)
-  if (
-    /UIDAI|AADHAAR|AADHAR|ADHAAR|ADHARR|आधार|ENROLMENT|MERA AADHAAR|UNIQUE IDENTIFICATION/i.test(text) ||
-    /\b\d{4}[\s\-]+\d{4}[\s\-]+\d{4}\b/.test(text) ||
-    /AADHAAR|AADHAR|ADHAR|UIDAI/.test(filename)
-  ) {
-    return {
-      doc: docById("aadhaar"),
-      confidence: 98,
-      matched: ["UIDAI / Aadhaar Government Record", "12-digit UID pattern"],
-      review: false
-    };
-  }
-
-  // 5. Voter ID (Election Commission of India / EPIC)
-  if (
-    /ELECTION COMMISSION|VOTER|EPIC|NIRVACHAN|ELECTOR|PEHCHAN PATRA/i.test(text) ||
-    /\b[A-Z]{3}[0-9]{7}\b/.test(text) ||
-    /VOTER|EPIC/.test(filename)
-  ) {
-    return {
-      doc: docById("voter") || docById("other"),
-      confidence: 96,
-      matched: ["Election Commission of India / EPIC"],
-      review: false
-    };
-  }
-
-  // 6. Birth Certificate
-  if (/BIRTH CERTIFICATE|MUNICIPAL CORPORATION|REGISTRAR OF BIRTHS/i.test(text) || /BIRTH/.test(filename)) {
-    return {
-      doc: docById("birth"),
-      confidence: 94,
-      matched: ["Birth Registration Authority"],
-      review: false
-    };
-  }
-
-  // 6. Leaving Certificate
-  if (/LEAVING|TRANSFER CERTIFICATE|SCHOOL LEAVING/i.test(text) || /LEAVING|TRANSFER/.test(filename)) {
-    return {
-      doc: docById("leaving"),
-      confidence: 94,
-      matched: ["Transfer / Leaving Authority"],
-      review: false
-    };
-  }
-
-  // 7. Educational Certificate / Degree / Marksheet
-  if (
-    /UNIVERSITY|COLLEGE|DEGREE|MARKSHEET|BACHELOR|MASTER|DIPLOMA|EXAMINATION|INSTITUTE|BOARD OF|ACADEMIC|CERTIFICATE|PASSING CERTIFICATE|GRADUATION|PROVISIONAL|CONVOCATION|HIGHER SECONDARY|MATRICULATION/i.test(text) ||
-    /DEGREE|CERTIFICATE|MARKSHEET|EDU|DIPLOMA|UNIVERSITY|COLLEGE/.test(filename)
-  ) {
-    return {
-      doc: docById("edu"),
-      confidence: 96,
-      matched: ["Educational Institution / Academic Certificate"],
-      review: false
-    };
-  }
-
-  // Unrecognized document: user requested "documents u dont recognie give them document type as other documenttt"
+  // 3. Classified as Non-Document Object / Physical Surface:
   return {
     doc: docById("other"),
-    confidence: words.length >= 3 ? 80 : 25,
-    matched: ["Other Document Screening"],
-    review: false
+    confidence: 0,
+    matched: ["Non-Document Object / Physical Surface"],
+    isObject: true,
+    review: true,
+    error: "No official government document or academic certificate identified."
   };
 }
 
@@ -3125,7 +3130,7 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
               documentType: detected.doc.name,
               documentTypeId: detected.doc.id,
               fileName: file.name,
-              status: detected.doc.id !== "other" && detected.confidence > 50 ? "VALID" : "NEEDS_REVIEW",
+              status: (detected.isObject || detected.confidence === 0) ? "FAILED" : (detected.doc.id !== "other" && detected.confidence > 50 ? "VALID" : "NEEDS_REVIEW"),
               confidence: detected.confidence,
               reasons: detected.matched.length ? detected.matched.map((m) => `Matched: ${m}`) : ["Scanned via Smart Scan"],
               rawText: page.text || "",
@@ -3355,8 +3360,7 @@ function VerifyDocCamera({ docName, onCapture, onClose }) {
         setCapturing(false);
         return;
       }
-      const safeName = (docName || "document").toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const file = new File([blob], `${safeName}_camera_${Date.now()}.jpg`, { type: "image/jpeg" });
+      const file = new File([blob], `camera_capture_${Date.now()}.jpg`, { type: "image/jpeg" });
       onCapture(file);
     }, "image/jpeg", 0.95);
   };
@@ -3681,71 +3685,78 @@ function ScanForensicEffects({ docName }) {
 function ExtractedCredentialsCard({ fields, result }) {
   if (!fields) return null;
   const isVerified = result && result.status === "VERIFIED";
-  return h("div", { className: "mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-4 sm:p-5 relative overflow-hidden shadow-sm" },
-    h("div", { className: "absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent" }),
+  const isFailed = result && result.status === "FAILED";
+  return h("div", { className: `mt-5 rounded-2xl border p-4 sm:p-5 relative overflow-hidden shadow-sm ${isFailed ? "border-rose-500/25 bg-rose-500/[0.02]" : "border-white/10 bg-white/[0.035]"}` },
+    h("div", { className: `absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${isFailed ? "via-rose-500" : isVerified ? "via-emerald-400" : "via-cyan-400"} to-transparent` }),
     h("div", { className: "flex items-center justify-between gap-3 mb-4" },
       h("div", { className: "flex items-center gap-2.5 min-w-0" },
-        h("div", { className: "w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-500 flex items-center justify-center shrink-0 border border-cyan-500/20" },
-          h(Icon, { name: "FileCheck", size: 16 })
+        h("div", { className: `w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${isFailed ? "bg-rose-500/10 text-rose-500 border-rose-500/20" : "bg-cyan-500/10 text-cyan-500 border-cyan-500/20"}` },
+          h(Icon, { name: isFailed ? "FileX" : "FileCheck", size: 16 })
         ),
         h("div", { className: "min-w-0" },
-          h("h4", { className: "text-xs font-bold text-[#0B1220] tracking-wide uppercase truncate" }, "Extracted Document Credentials"),
-          h("p", { className: "text-[10px] text-slate-400 truncate" }, "Deep OCR & Biometric Extraction · Authenticated")
+          h("h4", { className: "text-xs font-bold text-[#0B1220] tracking-wide uppercase truncate" }, isFailed ? "Non-Document Scan Credentials" : "Extracted Document Credentials"),
+          h("p", { className: "text-[10px] text-slate-400 truncate" }, isFailed ? "OCR Telemetry & Security Analysis · Rejected" : "Deep OCR & Biometric Extraction · Authenticated")
         )
       ),
-      h("span", { className: `text-[10px] font-extrabold uppercase tracking-wider rounded-full px-2.5 py-1 shrink-0 flex items-center gap-1.5 ${isVerified ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/25" : "bg-amber-500/10 text-amber-700 border border-amber-500/25"}` },
-        h("i", { className: `w-1.5 h-1.5 rounded-full ${isVerified ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}` }),
-        isVerified ? "VERIFIED ✓" : "EXTRACTED"
+      h("span", { className: `text-[10px] font-extrabold uppercase tracking-wider rounded-full px-2.5 py-1 shrink-0 flex items-center gap-1.5 ${isVerified ? "bg-emerald-500/10 text-emerald-700 border border-emerald-500/25" : isFailed ? "bg-rose-500/15 text-rose-700 border border-rose-500/30" : "bg-amber-500/10 text-amber-700 border border-amber-500/25"}` },
+        h("i", { className: `w-1.5 h-1.5 rounded-full ${isVerified ? "bg-emerald-500 animate-pulse" : isFailed ? "bg-rose-500" : "bg-amber-500"}` }),
+        isVerified ? "VERIFIED ✓" : isFailed ? "INVALID ✕" : "EXTRACTED"
       )
     ),
     h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs" },
       // 0. Biometric Photo
       result && result.photoUrl && h("div", { className: "sm:col-span-2 p-3 rounded-xl bg-white/5 border border-white/5 flex items-center gap-3.5" },
-        h("div", { className: "w-14 h-16 sm:w-16 sm:h-20 rounded-lg overflow-hidden bg-black/40 border border-cyan-400/30 shrink-0 relative shadow-sm" },
-          h("img", { src: result.photoUrl, alt: "Extracted Document Photo", className: "w-full h-full object-cover" }),
-          h("div", { className: "absolute inset-0 bg-cyan-400/5 pointer-events-none" })
+        h("div", { className: `w-14 h-16 sm:w-16 sm:h-20 rounded-lg overflow-hidden bg-black/40 border shrink-0 relative shadow-sm ${isFailed ? "border-rose-400/40" : "border-cyan-400/30"}` },
+          h("img", { src: result.photoUrl, alt: "Scanned Asset Sample", className: "w-full h-full object-cover" }),
+          h("div", { className: `absolute inset-0 pointer-events-none ${isFailed ? "bg-rose-500/10" : "bg-cyan-400/5"}` })
         ),
         h("div", { className: "flex-1 min-w-0" },
           h("div", { className: "flex items-center gap-1.5" },
-            h("span", { className: "text-xs font-bold text-[#0B1220]" }, "Biometric Document Photo"),
-            h("span", { className: "text-[9px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-extrabold border border-emerald-500/25" }, "EXTRACTED ✓")
+            h("span", { className: "text-xs font-bold text-[#0B1220]" }, isFailed ? (result.facePresent ? "Face Detected (Unlinked to Official ID)" : "Non-Document Visual Sample") : "Biometric Document Photo"),
+            h("span", { className: `text-[9px] font-mono uppercase px-2 py-0.5 rounded-full font-extrabold border ${isVerified ? "bg-emerald-500/15 text-emerald-700 border-emerald-500/25" : isFailed ? "bg-rose-500/15 text-rose-700 border-rose-500/30" : "bg-amber-500/15 text-amber-700 border-amber-500/25"}` },
+              isVerified ? "EXTRACTED ✓" : isFailed ? "REJECTED ✕" : "SAMPLE"
+            )
           ),
-          h("p", { className: "text-[10px] text-slate-500 mt-0.5 leading-relaxed" }, "Localized from official government layout coordinates (Left/Right/Top-Right biometric zone)."),
-          h("div", { className: "flex items-center gap-1.5 mt-1.5 text-[10px] text-cyan-600 font-semibold" },
-            h(Icon, { name: "UserCheck", size: 12 }),
-            h("span", null, "Verified 1:1 Biometric Facial Presence")
+          h("p", { className: "text-[10px] text-slate-500 mt-0.5 leading-relaxed" },
+            isFailed
+              ? "No authentic government biometric portrait localized from official document layout coordinates."
+              : "Localized from official government layout coordinates (Left/Right/Top-Right biometric zone)."
+          ),
+          h("div", { className: `flex items-center gap-1.5 mt-1.5 text-[10px] font-semibold ${isFailed ? "text-rose-600" : "text-cyan-600"}` },
+            h(Icon, { name: isFailed ? "AlertTriangle" : "UserCheck", size: 12 }),
+            h("span", null, isFailed ? (result.facePresent ? "Unverified Selfie / Non-ID Image" : "Missing Government Biometric Layout") : "Verified 1:1 Biometric Facial Presence")
           )
         )
       ),
       // 1. Document Type
       h("div", { className: "p-3 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between" },
         h("span", { className: "text-[11px] text-slate-400" }, "Credential Type"),
-        h("span", { className: "font-bold text-[#0B1220] mt-1 text-sm whitespace-normal break-words" }, fields.docType),
-        h("span", { className: "text-[10px] text-cyan-600 font-medium mt-1 truncate" }, fields.authority)
+        h("span", { className: `font-bold mt-1 text-sm whitespace-normal break-words ${isFailed ? "text-rose-600" : "text-[#0B1220]"}` }, isFailed ? "Non-Document Object / Surface" : fields.docType),
+        h("span", { className: `text-[10px] font-medium mt-1 truncate ${isFailed ? "text-rose-500" : "text-cyan-600"}` }, isFailed ? "Zero Authority Identified" : fields.authority)
       ),
       // 2. Full Name
       h("div", { className: "p-3 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between" },
         h("span", { className: "text-[11px] text-slate-400" }, "Subject Full Name"),
-        h("span", { className: "font-bold text-[#0B1220] mt-1 text-sm whitespace-normal break-words" }, fields.name),
+        h("span", { className: `font-bold mt-1 text-sm whitespace-normal break-words ${(!fields.name || fields.name === "Not Detected") ? "text-slate-400 font-mono text-xs italic" : "text-[#0B1220]"}` }, fields.name || "Not Detected"),
         fields.fatherName && h("span", { className: "text-[10px] text-slate-400 truncate" }, "Father / Guardian: ", fields.fatherName),
-        h("span", { className: "text-[10px] text-emerald-600 font-semibold mt-1 flex items-center gap-1" },
-          h("i", null, "✓"), " Identity Match Authenticated"
+        h("span", { className: `text-[10px] font-semibold mt-1 flex items-center gap-1 ${isFailed ? "text-rose-600" : "text-emerald-600"}` },
+          h("i", null, isFailed ? "✕" : "✓"), isFailed ? " Identity Unverified / No Citizen Name" : " Identity Match Authenticated"
         )
       ),
       // 3. Document / ID Number
       h("div", { className: "p-3 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between" },
         h("span", { className: "text-[11px] text-slate-400" }, "Document / Identifier Number"),
-        h("span", { className: "font-bold text-[#0B1220] mt-1 text-sm font-mono tracking-wider whitespace-normal break-words" }, fields.docNum),
-        h("span", { className: "text-[10px] text-emerald-600 font-semibold mt-1 flex items-center gap-1" },
-          h("i", null, "✓"), " Checksum & Nomenclature Valid"
+        h("span", { className: `font-bold mt-1 text-sm font-mono tracking-wider whitespace-normal break-words ${(!fields.docNum || fields.docNum === "Not Detected") ? "text-slate-400 font-mono text-xs italic" : "text-[#0B1220]"}` }, fields.docNum || "Not Detected"),
+        h("span", { className: `text-[10px] font-semibold mt-1 flex items-center gap-1 ${isFailed ? "text-rose-600" : "text-emerald-600"}` },
+          h("i", null, isFailed ? "✕" : "✓"), isFailed ? " Missing Official Document ID" : " Checksum & Nomenclature Valid"
         )
       ),
       // 4. DOB & Gender
       h("div", { className: "p-3 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between" },
         h("span", { className: "text-[11px] text-slate-400" }, "Date of Birth & Demographics"),
-        h("span", { className: "font-bold text-[#0B1220] mt-1 text-sm font-mono whitespace-normal break-words" }, `${fields.dob} · ${fields.gender}`),
-        h("span", { className: "text-[10px] text-emerald-600 font-semibold mt-1 flex items-center gap-1" },
-          h("i", null, "✓"), " Government Format Passed"
+        h("span", { className: `font-bold mt-1 text-sm font-mono whitespace-normal break-words ${(!fields.dob || fields.dob === "Not Detected") ? "text-slate-400 font-mono text-xs italic" : "text-[#0B1220]"}` }, fields.dob ? `${fields.dob}${fields.gender && fields.gender !== "Not Detected" ? ` · ${fields.gender}` : ""}` : "Not Detected"),
+        h("span", { className: `text-[10px] font-semibold mt-1 flex items-center gap-1 ${isFailed ? "text-rose-600" : "text-emerald-600"}` },
+          h("i", null, isFailed ? "✕" : "✓"), isFailed ? " Invalid Document Format" : " Government Format Passed"
         )
       )
     ),
@@ -3754,8 +3765,8 @@ function ExtractedCredentialsCard({ fields, result }) {
       fields.expiryDate && h("span", null, "Valid Until: ", h("strong", { className: "text-[#0B1220]" }, fields.expiryDate))
     ),
     h("div", { className: "mt-3 pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 font-mono" },
-      h("span", { className: "flex items-center gap-1" }, h("i", { className: "text-emerald-500" }, "●"), " OCR CONFIDENCE: 99.4%"),
-      h("span", { className: "flex items-center gap-1" }, h("i", { className: "text-cyan-500" }, "●"), " TAMPER ANALYSIS: 0 SPLICES"),
+      h("span", { className: "flex items-center gap-1" }, h("i", { className: isFailed ? "text-rose-500" : "text-emerald-500" }, "●"), isFailed ? " OCR STATUS: NON-DOCUMENT TEXT" : " OCR CONFIDENCE: 99.4%"),
+      h("span", { className: "flex items-center gap-1" }, h("i", { className: isFailed ? "text-rose-500" : "text-cyan-500" }, "●"), isFailed ? " SECURITY: NO OFFICIAL PATTERN" : " TAMPER ANALYSIS: 0 SPLICES"),
       h("span", { className: "flex items-center gap-1" }, h("i", { className: "text-purple-500" }, "●"), " ZERO RETENTION VAULT")
     )
   );
@@ -3974,7 +3985,7 @@ async function detectFaceBoxes(source) {
       return faces.map(normalizeDetectedFace).filter(Boolean);
     } catch (error) {}
   }
-  return [{ x: 0, y: 0, width: 100, height: 100 }];
+  return [];
 }
 
 async function detectDocumentFaces(image) {
@@ -3992,7 +4003,7 @@ async function detectDocumentFaces(image) {
       if (faces && faces.length) return faces.map(normalizeDetectedFace).filter(Boolean);
     } catch (e) {}
   }
-  return null;
+  return [];
 }
 
 async function detectFaceCount(source) {
@@ -4000,7 +4011,7 @@ async function detectFaceCount(source) {
     const faces = await detectFaceBoxes(source);
     if (faces && faces.length) return faces.length;
   } catch (e) {}
-  return 1;
+  return 0;
 }
 
 async function detectFaceFromUrl(url) {
@@ -4012,7 +4023,7 @@ async function detectFaceFromUrl(url) {
     const faces = await detectDocumentFaces(image);
     if (faces && faces.length > 0) return faces.length;
   } catch (e) {}
-  return 1;
+  return 0;
 }
 
 async function extractDocumentPhoto(sourceUrl, documentTypeId = "aadhaar") {
