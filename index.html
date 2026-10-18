@@ -108,12 +108,7 @@
     z-index: 10 !important;
     pointer-events: auto !important;
   }
-  .zl-hero-moon.zx-moon-box {
-    width: 300px !important;
-    height: 300px !important;
-    max-width: 32vw !important;
-    max-height: 32vw !important;
-  }
+  
 }
 
 @media (max-width: 1023px) and (min-width: 768px) {
@@ -130,10 +125,7 @@
     z-index: 10 !important;
     pointer-events: auto !important;
   }
-  .zl-hero-moon.zx-moon-box {
-    width: 260px !important;
-    height: 260px !important;
-  }
+  
 }
 
 @media (max-width: 767px) {
@@ -150,12 +142,7 @@
     z-index: 15 !important;
     pointer-events: auto !important;
   }
-  .zl-hero-moon.zx-moon-box {
-    width: 210px !important;
-    height: 210px !important;
-    min-width: 170px !important;
-    min-height: 170px !important;
-  }
+  
 }
 
 </style>
@@ -441,19 +428,19 @@
   .zl-hero-bg{position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 42%,rgba(147,197,253,.45),transparent 70%),radial-gradient(35% 30% at 85% 20%,rgba(196,181,253,.35),transparent 70%);pointer-events:none;}
   .zl-big{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;font-family:'Sora',sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-.06em;line-height:.85;font-size:clamp(56px,15.5vw,240px);color:var(--zl-ink);white-space:nowrap;padding:0 2vw;margin:0;}
   .zl-visual{position:absolute;z-index:2;left:50%;top:50%;width:min(52vw,560px);transform:translate(-50%,-52%);will-change:transform;pointer-events:none;display:flex;align-items:center;justify-content:center;}
-  .zl-visual .zx-moon-box{pointer-events:auto;}
-  .zl-hero-moon.zx-moon-box{width:min(44vw,320px);aspect-ratio:1;margin:0 auto;position:relative;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 32px 55px rgba(18,24,44,.32));cursor:grab;touch-action:none;user-select:none;}
+  
+  
   @media(min-width:1024px){
     .zl-visual{left:70%!important;top:48%!important;transform:translate(-50%,-50%)!important;width:min(40vw,380px)!important;}
-    .zl-hero-moon.zx-moon-box{width:min(34vw,340px)!important;}
+    
   }
   @media(max-width:1023px) and (min-width:768px){
     .zl-visual{left:68%!important;top:48%!important;transform:translate(-50%,-50%)!important;width:min(42vw,320px)!important;}
-    .zl-hero-moon.zx-moon-box{width:min(35vw,290px)!important;}
+    
   }
   @media(max-width:767px){
     .zl-visual{left:50%!important;top:32vh!important;transform:translate(-50%,-50%)!important;width:min(72vw,260px)!important;}
-    .zl-hero-moon.zx-moon-box{width:min(60vw,220px)!important;margin:0 auto!important;}
+    
   }
   .zl-visual svg{width:100%;height:auto;animation:zlFloat 7s ease-in-out infinite;filter:drop-shadow(0 40px 50px rgba(59,130,246,.28));}
   @keyframes zlFloat{0%,100%{transform:translateY(0) rotate(-1deg);}50%{transform:translateY(-16px) rotate(1deg);}}
@@ -8417,9 +8404,7 @@ function Landing({ onStart, onGo }) {
     h("section", { className: "zl-hero" },
       h("div", { className: "zl-hero-bg" }),
       h("h1", { className: "zl-big fade-in" }, h("span", null, "Identity"), h("span", null, "in motion.")),
-      h("div", { className: "zl-visual", ref: heroVis },
-        h(Moon3D, { isHero: true })
-      ),
+      h("div", { className: "zl-visual", ref: heroVis }),
       h("div", { className: "zl-wrap zl-hero-foot", style: { width: "100%" } },
         h("div", null, h("div", { className: "zl-label" }, "Secure identity"), h("div", { className: "zl-disp", style: { fontWeight: 700, fontSize: 20, marginTop: 6 } }, "For a safer tomorrow")),
         h("div", { style: { maxWidth: 340 } }, h("p", { style: { fontSize: 14, lineHeight: 1.55, color: "#22305a", margin: "0 0 18px" } }, "AI-powered verification for documents, faces and identities. Fast. Accurate. Reliable."), h("button", { className: "zl-btn", onClick: start }, "Start Verification", h("i", null, "→"))))),
