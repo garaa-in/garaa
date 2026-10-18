@@ -594,7 +594,7 @@ function extractDocumentDetails(rawText, docId, docName) {
   // H. Fallback: Clean line scan
   if (!name) {
     for (const line of lines) {
-      if (/(?:Aadhaar|UIDAI|Issued|Date|Birth|DOB|Gender|Male|Female|Proof|Identity|Govt|Government)/i.test(line)) continue;
+      if (/(?:Aadhaar|UIDAI|Issued|Date|Birth|DOB|Gender|Male|Female|Proof|Identity|Govt|Government|Income\s*Tax|Department|Permanent\s*Account|Election\s*Commission|Elector|Nirvachan|Republic\s*of\s*India|Passport|Ministry|External\s*Affairs|Driving\s*Licence|Transport|Union\s*of\s*India|Motor\s*Vehicle|Secondary\s*Education|Higher\s*Education|University|College|Board|Marksheet|Statement|Certificate|Degree|Diploma|Municipal|Corporation|Registrar|Principal|Controller|Examinations|Authorised|Signatory|Signature)/i.test(line)) continue;
       const candidate = cleanPersonName(line);
       if (candidate && candidate.split(" ").length >= 2) {
         name = candidate;

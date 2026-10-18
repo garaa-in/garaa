@@ -2240,7 +2240,7 @@ function extractDocumentDetails(rawText, docId, docName) {
   // H. Fallback: Clean line scan
   if (!name) {
     for (const line of lines) {
-      if (/(?:Aadhaar|UIDAI|Issued|Date|Birth|DOB|Gender|Male|Female|Proof|Identity|Govt|Government)/i.test(line)) continue;
+      if (/(?:Aadhaar|UIDAI|Issued|Date|Birth|DOB|Gender|Male|Female|Proof|Identity|Govt|Government|Income\s*Tax|Department|Permanent\s*Account|Election\s*Commission|Elector|Nirvachan|Republic\s*of\s*India|Passport|Ministry|External\s*Affairs|Driving\s*Licence|Transport|Union\s*of\s*India|Motor\s*Vehicle|Secondary\s*Education|Higher\s*Education|University|College|Board|Marksheet|Statement|Certificate|Degree|Diploma|Municipal|Corporation|Registrar|Principal|Controller|Examinations|Authorised|Signatory|Signature)/i.test(line)) continue;
       const candidate = cleanPersonName(line);
       if (candidate && candidate.split(" ").length >= 2) {
         name = candidate;
@@ -3362,20 +3362,20 @@ const ZyDoc = (() => {
           const i = st.pop(); pts.push({ x: i % w, y: (i / w) | 0 });
           for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < n && dl[j] && !seen[j]) { seen[j] = 1; st.push(j); }
         }
-        if (pts.length < 120) continue;
+        if (pts.length < 80) continue;
         const hu = hull(pts); if (hu.length < 4) continue;
         const qRaw = extractOrderedQuad(hu, w, h);
         if (!qRaw) continue;
         const qa = area(qRaw) / n;
-        if (qa < 0.14 || qa > 0.88) continue;
-        if (qa * n / area(hu) < 0.80) continue;
+        if (qa < 0.08 || qa > 0.94) continue;
+        if (qa * n / area(hu) < 0.72) continue;
         let ok = true;
         for (let i = 0; i < 4; i++) { const a = qRaw[i], c = qRaw[(i + 1) % 4], f = qRaw[(i + 2) % 4]; if ((c.x - a.x) * (f.y - c.y) - (c.y - a.y) * (f.x - c.x) <= 0) ok = false; }
         if (!ok) continue;
         const wd = (dist(qRaw[0], qRaw[1]) + dist(qRaw[3], qRaw[2])) / 2;
         const ht = (dist(qRaw[0], qRaw[3]) + dist(qRaw[1], qRaw[2])) / 2;
         const ar = wd / ht;
-        if (Math.min(wd, ht) < w * 0.18 || ar < 0.46 || ar > 2.35) continue;
+        if (Math.min(wd, ht) < w * 0.12 || ar < 0.40 || ar > 2.65) continue;
         let hit = 0, tot = 0;
         for (let i = 0; i < 4; i++) {
           const a = qRaw[i], c = qRaw[(i + 1) % 4];
@@ -3391,7 +3391,7 @@ const ZyDoc = (() => {
           }
         }
         const sup = hit / tot;
-        if (sup < 0.58) continue;
+        if (sup < 0.44) continue;
 
         // Interior content analysis: differentiate authentic documents from plain paper / blank desk
         const minX = Math.max(0, Math.min(qRaw[0].x, qRaw[1].x, qRaw[2].x, qRaw[3].x));
@@ -3854,12 +3854,12 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           const q = S.target, ar = v.videoWidth / v.videoHeight, px = q.map((p) => ({ x: p.x * ar, y: p.y }));
           let a2 = 0; for (let i = 0; i < 4; i++) { const m0 = px[i], n0 = px[(i + 1) % 4]; a2 += m0.x * n0.y - n0.x * m0.y; }
           const frac = Math.abs(a2) / 2 / ar, dd = (i, j) => Math.hypot(px[i].x - px[j].x, px[i].y - px[j].y) || 1;
-          const inside = q.every((p) => p.x > 0.012 && p.x < 0.988 && p.y > 0.012 && p.y < 0.988);
+          const inside = q.every((p) => p.x > 0.008 && p.x < 0.992 && p.y > 0.008 && p.y < 0.992);
           const skew = Math.max(dd(0, 1) / dd(3, 2), dd(3, 2) / dd(0, 1), dd(0, 3) / dd(1, 2), dd(1, 2) / dd(0, 3));
           const issues = zyIssues(zyMeasure(v), false);
           const isDoc = S.isDocument !== false;
-          const geo = inside && frac >= 0.15 && skew <= 1.62 && isDoc && !S.isPlainPaper, settled = S.cur && ZyDoc.move(S.cur, q) < 0.022;
-          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.15 ? "Move closer — document is too small." : skew > 1.62 ? "Hold camera directly above document." : issues[0] || (S.stable >= 4 ? "Steady — capturing now" : "Tracking document boundaries...");
+          const geo = inside && frac >= 0.08 && skew <= 1.85 && isDoc && !S.isPlainPaper, settled = S.cur && ZyDoc.move(S.cur, q) < 0.024;
+          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.08 ? "Move closer — document is too small." : skew > 1.85 ? "Hold camera directly above document." : issues[0] || (S.stable >= 4 ? "Steady — capturing now" : "Tracking document boundaries...");
           ok = geo && !issues.length;
           phase = S.age < 2 ? "detected" : !ok ? "aligning" : S.stable >= 4 ? "steady" : settled ? "mapped" : "aligning";
         }
