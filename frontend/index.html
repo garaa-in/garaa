@@ -3912,7 +3912,8 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
             h("p", { className: "text-xs text-slate-500 mt-0.5" }, "Hold any ID or document in view — it is detected and cropped automatically")
           ),
           h("button", { onClick: closeCamera, className: "w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-colors" }, h(Icon, { name: "X", size: 15 }))
-        ),
+        ), 
+        h("div", { className: "relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3]" },
           h("video", {
             ref: (el) => {
               videoRef.current = el;
@@ -5464,7 +5465,8 @@ function IdentityCheck({ documentImage, documentTypeId = "aadhaar" }) {
           documentPreview ? h("img", { src: documentPreview, alt: "Extracted document photo", className: "w-full h-full object-contain p-2" }) :
             h("button", { onClick: () => inputRef.current && inputRef.current.click(), className: "flex flex-col items-center gap-2 text-slate-500 text-center px-3" }, h(Icon, { name: "CreditCard", size: 25 }), h("span", { className: "text-xs font-medium" }, "Upload document photo")),
           h("div", { className: "absolute left-2 top-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold text-slate-600 shadow-sm" }, "Extracted document photo")
-        ),
+        ), 
+        h("div", { className: "relative min-h-[230px] sm:min-h-[300px] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center" },
           cameraOn ? h("video", {
             ref: (el) => {
               videoRef.current = el;
