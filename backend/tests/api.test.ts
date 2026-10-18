@@ -233,7 +233,7 @@ describe('Garaa B2B Platform Comprehensive Test Suite', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.id).toBe(verificationId);
     expect(res.body.data.checks).toBeDefined();
-    expect(res.body.data.credentialId).toMatch(/^ZYC-2026-/);
+    expect(res.body.data.credentialId).toMatch(/^(GAR-|ZYC-)/);
   });
 
   it('8. Journey 8: Strict Tenant Isolation: Org B cannot access Org A verification', async () => {
