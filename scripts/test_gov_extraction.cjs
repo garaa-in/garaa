@@ -784,10 +784,14 @@ function verifyGovernmentDocumentFormat(docId, rawText) {
     return { isValid: true, detectedDocId, autoSwitched: true };
   }
 
+  const isGenericPaperOrNotebook = /NOTEBOOK|HOMEWORK|CHAPTER|EXERCISE|LECTURE|PAGE\s*(?:NO|NUMBER)?|CLASSWORK|ASSIGNMENT|ROUGH\s*WORK|QUESTION|ANSWER|STUDY|RECIPE|INGREDIENTS|SHOPPING\s*LIST|ESSAY|PARAGRAPH|POEM|DIARY|MEMO/i.test(text);
+
   return {
     isValid: false,
-    reason: "non_document_object",
-    detail: "No authentic government identification or recognized educational certificate credentials detected."
+    reason: isGenericPaperOrNotebook ? "unsupported_paper" : "non_document_object",
+    detail: isGenericPaperOrNotebook
+      ? "Unsupported paper detected (notebook page, handwritten notes, essay, or generic document). Garaa requires official government IDs or recognized institutional certificates."
+      : "No authentic government identification or recognized educational certificate credentials detected."
   };
 }
 
@@ -799,10 +803,11 @@ function classifyDocument(doc, rawText) {
   // 1. Strict Government & Certificate Verification:
   const govCheck = verifyGovernmentDocumentFormat(doc && doc.id, rawText);
   if (!govCheck.isValid) {
+    const isUnsupportedPaper = govCheck.reason === "unsupported_paper";
     return {
       status: "FAILED",
-      headline: "INVALID: NON-DOCUMENT OBJECT DETECTED",
-      detected: "Non-Document Object / Physical Surface",
+      headline: isUnsupportedPaper ? "REJECTED: UNSUPPORTED DOCUMENT" : "INVALID: NON-DOCUMENT OBJECT DETECTED",
+      detected: isUnsupportedPaper ? "Generic Paper / Notebook / Non-Government Document" : "Non-Document Object / Physical Surface",
       confidence: 0,
       fields: {
         ...fields,
@@ -813,19 +818,21 @@ function classifyDocument(doc, rawText) {
       },
       issues: [
         {
-          title: "NON-DOCUMENT ASSET DETECTED",
+          title: isUnsupportedPaper ? "UNSUPPORTED DOCUMENT / PAPER DETECTED" : "NON-DOCUMENT ASSET DETECTED",
           severity: "CRITICAL",
-          detail: "The uploaded or camera-scanned image does not contain authentic government security typography, official credentials, or recognized certificate layout. Everyday physical objects, surfaces, and non-government items are rejected."
+          detail: isUnsupportedPaper
+            ? "The uploaded or scanned image is an ordinary paper, notebook page, handwritten note, essay, or generic document. Garaa only verifies authentic official government credentials and academic certificates."
+            : "The uploaded or camera-scanned image does not contain authentic government security typography, official credentials, or recognized certificate layout. Everyday physical objects, surfaces, and non-government items are rejected."
         }
       ],
       why: [
-        "No official government identification or recognized educational authority identified",
+        isUnsupportedPaper ? "Generic informal paper or notebook content detected" : "No official government identification or recognized educational authority identified",
         "Missing mandatory credential syntax (Aadhaar, PAN, Passport, DL, EPIC, or University Certificate)",
-        "Image classified as an ordinary physical object or unsupported asset"
+        isUnsupportedPaper ? "Informal documents and generic stationery are not valid identification" : "Image classified as an ordinary physical object or unsupported asset"
       ],
       risk: {
         level: "CRITICAL",
-        reasons: ["Zero government credential identifiers found", "Non-document object or physical surface detected"]
+        reasons: isUnsupportedPaper ? ["Unsupported paper or notebook page", "Zero official credential identifiers found"] : ["Zero government credential identifiers found", "Non-document object or physical surface detected"]
       },
       recommendation: "REJECT: Please submit an authentic government ID (Aadhaar, PAN, Passport, Driving Licence, Voter ID) or Educational Certificate."
     };
@@ -926,6 +933,44 @@ const testNonDocuments = [
   }
 ];
 
+const testUnsupportedPapers = [
+  {
+    name: "Student Spiral Notebook Page with Physics Homework",
+    docId: "other",
+    text: `
+      CLASS 10 - PHYSICS NOTEBOOK
+      CHAPTER 4: LIGHT REFLECTION AND REFRACTION
+      HOMEWORK ASSIGNMENT NO. 3
+      PAGE NO: 42
+      DATE: 12/10/2026
+      QUESTION 1: DEFINE SNELL'S LAW OF REFRACTION
+      ANSWER: SNELL'S LAW STATES THAT THE RATIO OF SINE OF ANGLE OF INCIDENCE TO REFRACTION IS CONSTANT.
+    `,
+    expectedStatus: "FAILED",
+    expectedHeadline: "REJECTED: UNSUPPORTED DOCUMENT"
+  },
+  {
+    name: "Handwritten School Essay on Environmental Science",
+    docId: "other",
+    text: `
+      ESSAY: GLOBAL WARMING AND ITS IMPACTS
+      BY ARJUN VERMA
+      STUDY MATERIAL AND LECTURE NOTES
+      EXERCISE 2: WRITE 200 WORDS ON RENEWABLE ENERGY
+      PARAGRAPH 1: SOLAR POWER AND WIND TURBINES ARE CRUCIAL FOR FUTURE SUSTAINABILITY.
+    `,
+    expectedStatus: "FAILED",
+    expectedHeadline: "REJECTED: UNSUPPORTED DOCUMENT"
+  }
+];
+
+function makeCredentialId() {
+  const bytes = new Uint8Array(6);
+  for (let i = 0; i < 6; i++) bytes[i] = Math.floor(Math.random() * 256);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return `GAR-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
+}
+
 // Run test cases
 let passed = 0;
 console.log("=== SECTION 1: OFFICIAL GOVERNMENT DOCUMENT TESTS ===");
@@ -964,11 +1009,39 @@ for (const obj of testNonDocuments) {
   }
 }
 
-const totalTests = testDocuments.length + testNonDocuments.length;
-const totalPassed = passed + objPassed;
-console.log(`\nResults: ${totalPassed} / ${totalTests} tests passed (Gov Docs: ${passed}/${testDocuments.length}, Random Objects: ${objPassed}/${testNonDocuments.length}).`);
+console.log("\n=== SECTION 3: GENERIC PAPER & NOTEBOOK DIFFERENTIATION TESTS ===");
+let paperPassed = 0;
+for (const paper of testUnsupportedPapers) {
+  const classification = classifyDocument({ id: paper.docId, name: paper.name }, paper.text);
+  let ok = true;
+  if (classification.status !== paper.expectedStatus || classification.headline !== paper.expectedHeadline) {
+    console.error(`FAIL [${paper.name}]: expected ${paper.expectedStatus} / ${paper.expectedHeadline}, got ${classification.status} / ${classification.headline}`);
+    ok = false;
+  }
+  if (ok) {
+    console.log(`PASS [${paper.name}]: Correctly Differentiated from Official IDs -> STATUS: ${classification.status} (${classification.headline})`);
+    paperPassed++;
+  }
+}
+
+console.log("\n=== SECTION 4: UNIQUE CREDENTIAL ID FORMAT (GAR-XXXX-XXXX-XXXX) ===");
+let credPassed = 0;
+for (let i = 0; i < 5; i++) {
+  const cid = makeCredentialId();
+  const validFormat = /^GAR-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(cid);
+  if (validFormat) {
+    console.log(`PASS Generated Unique Credential ID: ${cid}`);
+    credPassed++;
+  } else {
+    console.error(`FAIL Generated Invalid Credential ID: ${cid}`);
+  }
+}
+
+const totalTests = testDocuments.length + testNonDocuments.length + testUnsupportedPapers.length + 5;
+const totalPassed = passed + objPassed + paperPassed + credPassed;
+console.log(`\nResults: ${totalPassed} / ${totalTests} tests passed.`);
 if (totalPassed === totalTests) {
-  console.log("ALL TESTS (GOVERNMENT FORMATS + OBJECT REJECTIONS) PASSED WITH 100% ACCURACY!");
+  console.log("ALL TESTS (GOV DOCS + RANDOM OBJECTS + NOTEBOOK PAPERS + CREDENTIAL IDS) PASSED WITH 100% ACCURACY!");
 } else {
   process.exit(1);
 }

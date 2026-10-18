@@ -19,5 +19,8 @@
     "garaa"
   ],
   "author": "Garaa Systems Engineering",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.118.0"
+  }
 }
