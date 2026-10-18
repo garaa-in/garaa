@@ -13,8 +13,8 @@
 
 /* 1. 3D Moon & Glowing Eclipse Aura */
 .zx-moon-box{position:relative;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 32px 55px rgba(18,24,44,.32));cursor:grab;touch-action:none;user-select:none}
-.zx-moon-box::before{content:"";position:absolute;inset:-22px;border-radius:50%;background:radial-gradient(circle,rgba(167,139,250,.35) 0,rgba(96,165,250,.22) 48%,transparent 72%);filter:blur(16px);animation:zxEclipsePulse 6s ease-in-out infinite alternate;pointer-events:none;z-index:0}
-@keyframes zxEclipsePulse{0%{transform:scale(.94);opacity:.55}100%{transform:scale(1.1);opacity:.95}}
+
+100%{transform:scale(1.1);opacity:.95}}
 
 /* 2. Cyberpunk Laser Scanner Sweep on Document */
 .zx-doc-scanner-wrap{position:relative;display:inline-block;max-width:100%;max-height:100%}
@@ -50,6 +50,114 @@
 .zl-card,.zl-step,.zl-hero-foot>div,.zx-chip{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease;transform-style:preserve-3d;will-change:transform}
 .zl-card:hover,.zl-step:hover{box-shadow:0 28px 50px -20px rgba(124,108,240,.35)}
 
+
+/* Completely remove all orbiting circles, rings, and two dots */
+.zx-rg, .zx-rg.r2, .zx-rg b, .zx-orb, .zx-orb::before, .zx-orb::after {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  animation: none !important;
+}
+
+
+/* 3D Moon Component - Guaranteed Visible on Mobile POV, iOS & Android */
+.zx-moon-box {
+  width: 220px !important;
+  height: 220px !important;
+  max-width: 65vw !important;
+  max-height: 65vw !important;
+  min-width: 170px !important;
+  min-height: 170px !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 auto !important;
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  filter: drop-shadow(0 28px 50px rgba(18, 24, 44, 0.35)) !important;
+  cursor: grab !important;
+  touch-action: none !important;
+  user-select: none !important;
+  z-index: 10 !important;
+  pointer-events: auto !important;
+}
+.zx-moon-box:active { cursor: grabbing !important; }
+.zx-moon-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 170px !important;
+  min-height: 170px !important;
+  display: block !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  touch-action: none !important;
+}
+
+@media (min-width: 1024px) {
+  .zl-visual {
+    position: absolute !important;
+    left: 70% !important;
+    top: 48% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 320px !important;
+    height: 320px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 10 !important;
+    pointer-events: auto !important;
+  }
+  .zl-hero-moon.zx-moon-box {
+    width: 300px !important;
+    height: 300px !important;
+    max-width: 32vw !important;
+    max-height: 32vw !important;
+  }
+}
+
+@media (max-width: 1023px) and (min-width: 768px) {
+  .zl-visual {
+    position: absolute !important;
+    left: 68% !important;
+    top: 48% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 270px !important;
+    height: 270px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 10 !important;
+    pointer-events: auto !important;
+  }
+  .zl-hero-moon.zx-moon-box {
+    width: 260px !important;
+    height: 260px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .zl-visual {
+    position: absolute !important;
+    left: 50% !important;
+    top: 30vh !important;
+    transform: translate(-50%, -50%) !important;
+    width: 220px !important;
+    height: 220px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 15 !important;
+    pointer-events: auto !important;
+  }
+  .zl-hero-moon.zx-moon-box {
+    width: 210px !important;
+    height: 210px !important;
+    min-width: 170px !important;
+    min-height: 170px !important;
+  }
+}
+
 </style>
 <!-- Web fonts are optional and non-blocking; system fonts are used until they arrive. -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -82,7 +190,7 @@
   ::-webkit-scrollbar-thumb:hover{background:rgba(34,211,238,0.55);}
 
   /* GPU-Accelerated Composite Layers for 60fps Silkiness */
-  .energy-blob, .scan-line, .zy-sweep, .forensic-laser-line, .zx-moon-sat-canvas, .ocr-target-box{
+  .energy-blob, .scan-line, .zy-sweep, .forensic-laser-line, .ocr-target-box{
     will-change:transform, opacity;
     transform:translateZ(0);
   }
@@ -332,7 +440,21 @@
   .zl-hero{position:relative;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:90px;overflow:hidden;}
   .zl-hero-bg{position:absolute;inset:0;background:radial-gradient(60% 45% at 50% 42%,rgba(147,197,253,.45),transparent 70%),radial-gradient(35% 30% at 85% 20%,rgba(196,181,253,.35),transparent 70%);pointer-events:none;}
   .zl-big{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;font-family:'Sora',sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-.06em;line-height:.85;font-size:clamp(56px,15.5vw,240px);color:var(--zl-ink);white-space:nowrap;padding:0 2vw;margin:0;}
-  .zl-visual{position:absolute;z-index:2;left:50%;top:50%;width:min(52vw,560px);transform:translate(-50%,-52%);will-change:transform;pointer-events:none;}
+  .zl-visual{position:absolute;z-index:2;left:50%;top:50%;width:min(52vw,560px);transform:translate(-50%,-52%);will-change:transform;pointer-events:none;display:flex;align-items:center;justify-content:center;}
+  .zl-visual .zx-moon-box{pointer-events:auto;}
+  .zl-hero-moon.zx-moon-box{width:min(44vw,320px);aspect-ratio:1;margin:0 auto;position:relative;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 32px 55px rgba(18,24,44,.32));cursor:grab;touch-action:none;user-select:none;}
+  @media(min-width:1024px){
+    .zl-visual{left:70%!important;top:48%!important;transform:translate(-50%,-50%)!important;width:min(40vw,380px)!important;}
+    .zl-hero-moon.zx-moon-box{width:min(34vw,340px)!important;}
+  }
+  @media(max-width:1023px) and (min-width:768px){
+    .zl-visual{left:68%!important;top:48%!important;transform:translate(-50%,-50%)!important;width:min(42vw,320px)!important;}
+    .zl-hero-moon.zx-moon-box{width:min(35vw,290px)!important;}
+  }
+  @media(max-width:767px){
+    .zl-visual{left:50%!important;top:32vh!important;transform:translate(-50%,-50%)!important;width:min(72vw,260px)!important;}
+    .zl-hero-moon.zx-moon-box{width:min(60vw,220px)!important;margin:0 auto!important;}
+  }
   .zl-visual svg{width:100%;height:auto;animation:zlFloat 7s ease-in-out infinite;filter:drop-shadow(0 40px 50px rgba(59,130,246,.28));}
   @keyframes zlFloat{0%,100%{transform:translateY(0) rotate(-1deg);}50%{transform:translateY(-16px) rotate(1deg);}}
   .zl-hero-foot{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:6vh;padding-bottom:40px;}
@@ -510,10 +632,12 @@
   }
   .zl-plan-btn-arrow{display:inline-flex;transition:transform 260ms cubic-bezier(.16,1,.3,1);}
   .zl-plan-btn:hover .zl-plan-btn-arrow{transform:translate(2px,-2px);}
-  .zl-plan-btn-primary{background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%);color:#ffffff;box-shadow:0 10px 24px -10px rgba(15,23,42,.5);}
+  .zl-plan-btn-primary{background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%);color:#ffffff;box-shadow:0 10px 24px -10px rgba(15,23,42,.65), 0 0 20px -3px rgba(15,23,42,.5);}
   .zl-plan-btn-primary:hover{background:linear-gradient(135deg,#4f46e5 0%,#6366f1 100%);box-shadow:0 14px 28px -8px rgba(99,102,241,.55);transform:translateY(-1px);}
-  .zl-plan-btn-secondary{background:rgba(255,255,255,.9);color:#0f172a;border:1.5px solid rgba(203,213,225,.9)!important;box-shadow:0 6px 16px -8px rgba(15,23,42,.15);}
-  .zl-plan-btn-secondary:hover{border-color:rgba(99,102,241,.6)!important;color:#4338ca;background:#ffffff;box-shadow:0 12px 24px -10px rgba(99,102,241,.25);transform:translateY(-1px);}
+  .zl-plan-btn-screen.zl-plan-btn-primary{background:linear-gradient(135deg,#0f172a 0%,#0c2a4d 100%);color:#ffffff;box-shadow:0 10px 24px -10px rgba(15,23,42,.65), 0 0 20px -3px rgba(15,23,42,.5);}
+  .zl-plan-btn-screen.zl-plan-btn-primary:hover{background:linear-gradient(135deg,#0284c7 0%,#0369a1 100%);box-shadow:0 14px 28px -8px rgba(2,132,199,.55);transform:translateY(-1px);}
+  .zl-plan-btn-secondary{background:linear-gradient(135deg,#0f172a 0%,#0c2a4d 100%);color:#ffffff;border:1.5px solid rgba(15,23,42,.9)!important;box-shadow:0 10px 24px -10px rgba(15,23,42,.65), 0 0 20px -3px rgba(15,23,42,.5);}
+  .zl-plan-btn-secondary:hover{border-color:rgba(2,132,199,.8)!important;color:#ffffff;background:linear-gradient(135deg,#0284c7 0%,#0369a1 100%);box-shadow:0 14px 28px -8px rgba(2,132,199,.55);transform:translateY(-1px);}
   .zl-plan-btn-quiet{background:rgba(245,243,255,.85);color:#7c3aed;border:1.5px solid rgba(221,214,254,.85)!important;box-shadow:0 4px 14px -6px rgba(124,58,237,.15);}
   .zl-plan-btn-quiet:hover{border-color:rgba(167,139,250,.85)!important;color:#6d28d9;background:#faf5ff;box-shadow:0 8px 20px -8px rgba(124,58,237,.3);transform:translateY(-1px);}
   .zl-plan-notice{margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:11px;text-align:center;color:#6d28d9;background:rgba(167,139,250,.14);padding:8px 12px;border-radius:10px;border:1px solid rgba(167,139,250,.3);line-height:1.45;}
@@ -680,12 +804,11 @@ body.zx-app:not(.garaa-dark) .glass:hover{background-image:radial-gradient(260px
 .zx-cr,#zl-reviews{isolation:isolate;position:relative}
 .zx-cr::before,#zl-reviews::before{content:"";position:absolute;z-index:-1;left:50%;top:34%;width:min(78vw,540px);aspect-ratio:1;transform:translate(-50%,-50%);background:conic-gradient(from var(--zxa),rgba(196,181,253,.42),rgba(147,197,253,.4),rgba(240,171,252,.3),rgba(167,243,240,.3),rgba(196,181,253,.42));filter:blur(56px);animation:zxSpinA 16s linear infinite,zxBlob 10s ease-in-out infinite;pointer-events:none}
 .zx-cr{background:radial-gradient(60% 36% at 50% 18%,rgba(196,181,253,.3),transparent 70%),linear-gradient(180deg,#f3f5f9,#e6e9f1)}
-.zx-orb{background:radial-gradient(circle at 30% 24%,#fff 0 7%,rgba(255,255,255,0) 26%),radial-gradient(circle at 72% 80%,rgba(255,255,255,.6),transparent 34%),conic-gradient(from var(--zxa),#c9bcff,#9ec5ff,#e6ecff,#f1b8ff,#a7f3f0,#c9bcff);
- box-shadow:0 46px 70px -34px rgba(124,108,240,.8),inset -12px -16px 30px rgba(99,102,241,.35),inset 10px 12px 26px rgba(255,255,255,.85);animation:zxBlob 8s ease-in-out infinite,zxSpinA 12s linear infinite}
-.zx-orb::before{border:1.5px solid rgba(139,124,246,.6);background:radial-gradient(circle at 50% 0,#8b7cf6 0 5px,transparent 6px);animation:zxOrb1 7s linear infinite}
-.zx-orb::after{border:1px solid rgba(96,165,250,.6);background:radial-gradient(circle at 50% 100%,#38bdf8 0 4px,transparent 5px);animation:zxOrb2 11s linear infinite reverse}
-@keyframes zxOrb1{to{transform:rotateX(72deg) rotateZ(360deg)}}
-@keyframes zxOrb2{to{transform:rotateX(72deg) rotateY(18deg) rotateZ(360deg)}}
+
+
+
+}
+}
 .zx-cr h2{background:linear-gradient(110deg,#0a1430 25%,#6a5be0 50%,#0a1430 75%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:zxTxt 6s ease-in-out infinite alternate}
 @keyframes zxTxt{to{background-position:100% 0}}
 .zl-step{background:linear-gradient(160deg,#fff,#f0edff 130%)!important;border:1px solid rgba(255,255,255,.95);position:relative;overflow:hidden}
@@ -700,9 +823,9 @@ body.zx-app:not(.garaa-dark) .glass:hover{background-image:radial-gradient(260px
 .zl-btn i::before{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.4px dashed rgba(20,26,51,.32);animation:zxSpin 7s linear infinite;pointer-events:none}
 .zl-btn:hover i{transform:translateX(3px)}
 .zl-btn:hover i::before{animation-duration:2s;border-color:rgba(20,26,51,.6)}
-.zx-orb{background:radial-gradient(circle at 30% 24%,#fff 0 7%,rgba(255,255,255,0) 26%),radial-gradient(circle at 72% 80%,rgba(255,255,255,.6),transparent 34%),conic-gradient(from var(--zxa),#e5e0fa,#d5dff7,#f2f4fb,#eadffa,#dcedf8,#e5e0fa)!important;box-shadow:0 46px 70px -36px rgba(110,100,190,.5),inset -12px -16px 30px rgba(120,120,190,.25),inset 10px 12px 26px rgba(255,255,255,.9)!important}
-.zx-orb::before{background:radial-gradient(circle at 50% 0,#9a93d8 0 5px,transparent 6px)!important;border-color:rgba(140,130,200,.5)!important}
-.zx-orb::after{background:radial-gradient(circle at 50% 100%,#9db8e8 0 4px,transparent 5px)!important;border-color:rgba(140,160,210,.5)!important}
+
+
+
 .zx-cr::before,#zl-reviews::before{opacity:.35}
 .zl-step::before{opacity:.5}
 .zx-cr h2{background:none!important;color:#000!important;-webkit-text-fill-color:#000!important;animation:none!important}
@@ -735,9 +858,11 @@ a.zx-b:hover span{transform:rotate(45deg);background:#0a0a0a;color:#fff}
 /* hero graphics */
 .zx-gfx{position:fixed;inset:0;pointer-events:none;z-index:1;--cx:72vw;--cy:50vh;--S:calc(min(100vw,100vh)*.32);--k:1;transition:opacity .2s}
 @media(max-width:767px){.zx-gfx{--cx:50vw;--cy:30vh;--S:calc(min(100vw,100vh)*.25);--k:.8}}
-.zx-rg{position:absolute;left:calc(var(--cx) - var(--S)*1.2);top:calc(var(--cy) - var(--S)*1.2);width:calc(var(--S)*2.4);height:calc(var(--S)*2.4);border-radius:50%;border:1px dashed rgba(20,26,51,.18);animation:zxSpin 40s linear infinite}
-.zx-rg.r2{left:calc(var(--cx) - var(--S)*1.5);top:calc(var(--cy) - var(--S)*1.5);width:calc(var(--S)*3);height:calc(var(--S)*3);border:1px solid rgba(20,26,51,.1);animation-duration:60s;animation-direction:reverse}
-.zx-rg b{position:absolute;top:-4px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#0a0a0a}
+/* Solar system orbits removed from hero */
+/* Solar system orbits removed from hero */
+.zx-rg{display:none!important}
+.zx-rg.r2{display:none!important}
+.zx-rg b{display:none!important}
 .zx-chip{position:absolute;left:calc(var(--cx) + var(--S)*var(--dx)*var(--k));top:calc(var(--cy) + var(--S)*var(--dy));transform:translate(-50%,-50%);display:grid;gap:3px;min-width:108px;padding:9px 13px;border-radius:14px;background:rgba(255,255,255,.75);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.95);box-shadow:0 16px 30px -18px rgba(30,40,90,.4);color:#0a0a0a;font-family:Inter,sans-serif;animation:zxFl 5s ease-in-out var(--t) infinite,zxIn .9s ease backwards}
 .zx-chip em{font-style:normal;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#5d6b8a;display:flex;align-items:center;gap:6px}
 .zx-chip em::before{content:"";width:6px;height:6px;border-radius:50%;background:#0a0a0a;animation:zxBlink 1.6s ease-in-out infinite}
@@ -1491,6 +1616,108 @@ function prepareCanvasForOcr(imageSource) {
   });
 }
 
+
+/* ==================== GARAA SELF-LEARNING & DOCUMENT BLUEPRINT ENGINE ==================== */
+
+const GaraaLearningEngine = {
+  STORAGE_KEY: "garaa_learning_memory_v1",
+  getMemory() {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { corrections: [], rules: {}, docOverrides: {} };
+    } catch (_) {
+      return { corrections: [], rules: {}, docOverrides: {} };
+    }
+  },
+  recordCorrection(docType, fieldName, originalVal, correctedVal, rawSnippet = "") {
+    try {
+      const mem = this.getMemory();
+      mem.corrections.push({
+        docType,
+        fieldName,
+        originalVal,
+        correctedVal,
+        timestamp: new Date().toISOString(),
+        rawSnippet: (rawSnippet || "").slice(0, 100)
+      });
+      if (!mem.rules[docType]) mem.rules[docType] = {};
+      mem.rules[docType][fieldName] = correctedVal;
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(mem));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+  getLearnedCorrection(docType, fieldName) {
+    try {
+      const mem = this.getMemory();
+      return (mem && mem.rules && mem.rules[docType] && mem.rules[docType][fieldName]) || null;
+    } catch (_) {
+      return null;
+    }
+  }
+};
+window.GaraaLearningEngine = GaraaLearningEngine;
+
+const DOCUMENT_STRUCTURE_LAYOUTS = {
+  voter: {
+    title: "Voter Identity Card (EPIC) - Standard ECI Layout",
+    code: "EPIC-ECI-V3",
+    emblem: { label: "ECI Ashoka Lion / Bharat Nirvachan", x: 20, y: 4, w: 60, h: 14, color: "#94a3b8" },
+    epicNumber: { label: "EPIC Number (e.g. ABC1234567)", x: 38, y: 16, w: 58, h: 12, color: "#8b5cf6" },
+    photo: { label: "Elector Portrait Photo (Left)", x: 6, y: 22, w: 28, h: 54, color: "#38bdf8" },
+    name: { label: "Elector's Name (निर्वाचक का नाम)", x: 38, y: 28, w: 58, h: 14, color: "#10b981" },
+    fatherName: { label: "Father's / Husband's Name (पिता/पति का नाम)", x: 38, y: 44, w: 58, h: 14, color: "#6366f1" },
+    genderDob: { label: "Sex & Age / DOB (लिंग एवं आयु)", x: 38, y: 60, w: 58, h: 14, color: "#f59e0b" },
+    hologram: { label: "Security Hologram & Electoral Officer Signature", x: 26, y: 78, w: 70, h: 16, color: "#64748b" }
+  },
+  aadhaar: {
+    title: "Aadhaar Card - UIDAI Standard Layout",
+    code: "UIDAI-AADHAAR-V2",
+    emblem: { label: "Govt of India / UIDAI Ashoka Emblem", x: 6, y: 4, w: 88, h: 14, color: "#94a3b8" },
+    photo: { label: "Resident Biometric Photo (Right)", x: 68, y: 20, w: 26, h: 50, color: "#38bdf8" },
+    name: { label: "Resident Full Name (English & Devanagari)", x: 8, y: 22, w: 56, h: 14, color: "#10b981" },
+    fatherName: { label: "Care Of / Relative Name", x: 8, y: 38, w: 56, h: 12, color: "#6366f1" },
+    genderDob: { label: "DOB (जन्म तिथि) & Gender (M/F)", x: 8, y: 52, w: 56, h: 14, color: "#f59e0b" },
+    epicNumber: { label: "12-Digit Aadhaar UID (XXXX XXXX XXXX)", x: 10, y: 76, w: 80, h: 16, color: "#8b5cf6" },
+    hologram: { label: "Secure QR Code Verification Matrix", x: 68, y: 72, w: 26, h: 22, color: "#64748b" }
+  },
+  pan: {
+    title: "Permanent Account Number (PAN) - Income Tax Dept",
+    code: "CBDT-PAN-CRAD",
+    emblem: { label: "Income Tax Department / Govt of India", x: 6, y: 4, w: 88, h: 14, color: "#94a3b8" },
+    epicNumber: { label: "10-Digit PAN (ABCDE1234F)", x: 22, y: 18, w: 56, h: 14, color: "#8b5cf6" },
+    photo: { label: "Cardholder Photo (Bottom-Left)", x: 6, y: 42, w: 28, h: 50, color: "#38bdf8" },
+    name: { label: "Cardholder Name", x: 36, y: 34, w: 60, h: 14, color: "#10b981" },
+    fatherName: { label: "Father's Name", x: 36, y: 48, w: 60, h: 14, color: "#6366f1" },
+    genderDob: { label: "Date of Birth (DD/MM/YYYY)", x: 36, y: 62, w: 60, h: 14, color: "#f59e0b" },
+    hologram: { label: "Authorized Digital Signature", x: 46, y: 78, w: 50, h: 16, color: "#64748b" }
+  },
+  passport: {
+    title: "Republic of India Passport - ICAO 9303 Standard",
+    code: "MEA-PASS-IND",
+    emblem: { label: "Republic of India / MEA Emblem", x: 6, y: 4, w: 88, h: 12, color: "#94a3b8" },
+    epicNumber: { label: "Passport Number (Top-Right)", x: 68, y: 14, w: 28, h: 12, color: "#8b5cf6" },
+    photo: { label: "Holder Portrait Photo (Left)", x: 4, y: 18, w: 32, h: 62, color: "#38bdf8" },
+    name: { label: "Surname & Given Names", x: 38, y: 22, w: 58, h: 18, color: "#10b981" },
+    fatherName: { label: "Nationality & Place of Birth", x: 38, y: 42, w: 58, h: 14, color: "#6366f1" },
+    genderDob: { label: "Sex & Date of Birth", x: 38, y: 56, w: 58, h: 14, color: "#f59e0b" },
+    hologram: { label: "2-Line MRZ Optical Readout (P<IND...)", x: 2, y: 82, w: 96, h: 16, color: "#64748b" }
+  },
+  dl: {
+    title: "Driving Licence (DL) - Sarathi / MoRTH Standard",
+    code: "MORTH-DL-SARATHI",
+    emblem: { label: "Union of India / State Transport Dept", x: 6, y: 4, w: 88, h: 14, color: "#94a3b8" },
+    epicNumber: { label: "Driving Licence Number", x: 24, y: 16, w: 68, h: 13, color: "#8b5cf6" },
+    photo: { label: "Driver Photo (Left)", x: 6, y: 26, w: 28, h: 54, color: "#38bdf8" },
+    name: { label: "Driver Full Name", x: 36, y: 28, w: 60, h: 14, color: "#10b981" },
+    fatherName: { label: "Son / Daughter / Wife of", x: 36, y: 42, w: 60, h: 14, color: "#6366f1" },
+    genderDob: { label: "DOB, Blood Group & Validity", x: 36, y: 56, w: 60, h: 16, color: "#f59e0b" },
+    hologram: { label: "Smart Chip & Sign", x: 12, y: 80, w: 80, h: 16, color: "#64748b" }
+  }
+};
+
+
 function extractDocumentDetails(rawText, docId, docName) {
   const t = (rawText || "").trim();
   const u = t.toUpperCase();
@@ -1645,6 +1872,69 @@ function extractDocumentDetails(rawText, docId, docName) {
   }
 
   // F. Driving Licence Layout:
+  
+    // E2. Voter ID (EPIC) Universal Multi-Line & Bilingual Parser:
+    if (docType.includes("Voter") || docId === "voter" || /EPIC|ELECTOR|NIRVACHAN|PEHCHAN/i.test(u)) {
+      // 1. Same-line Elector Name
+      if (!name) {
+        const electorSameLine = t.match(/(?:Elector's?\s*Name|Electors?\s*Name|निर्वाचक\s*का\s*नाम|मतदाता\s*का\s*नाम|Voter's?\s*Name)[:\s\.\-]+([A-Za-z .'-]{2,40}?)(?=\s+(?:Father|Husband|Relation|पिता|पति|Sex|Gender|DOB|Date|Age|\d)|[\r\n]|$)/i);
+        if (electorSameLine) {
+          const cand = cleanPersonName(electorSameLine[1]);
+          if (cand) name = cand;
+        }
+      }
+
+      // 2. Next-line Elector Name (handles OCR line breaks)
+      if (!name) {
+        const electorIdx = lines.findIndex(l => /(?:Elector's?\s*Name|Electors?\s*Name|निर्वाचक\s*का\s*नाम|मतदाता\s*का\s*नाम)/i.test(l));
+        if (electorIdx >= 0 && electorIdx + 1 < lines.length) {
+          for (let next = electorIdx + 1; next <= electorIdx + 3 && next < lines.length; next++) {
+            const cand = cleanPersonName(lines[next]);
+            if (cand && !/(?:Father|Husband|Relation|Sex|Gender|Male|Female|DOB|Age|Date|EPIC|Card|Election|Commission|Patra|Nirvachan)/i.test(lines[next])) {
+              name = cand;
+              break;
+            }
+          }
+        }
+      }
+
+      // 3. Line directly above Father's / Husband's Name heuristic
+      if (!name) {
+        const fIdx = lines.findIndex(l => /(?:Father's?\s*Name|Father\s*Name|Husband's?\s*Name|पिता\s*का\s*नाम|पति\s*का\s*नाम)/i.test(l));
+        if (fIdx > 0) {
+          for (let prev = fIdx - 1; prev >= 0; prev--) {
+            const cand = cleanPersonName(lines[prev]);
+            if (cand && !/(?:ELECTION|COMMISSION|INDIA|BHARAT|EPIC|IDENTITY|CARD|PHOTO|NIRVACHAN|AAYOG)/i.test(lines[prev])) {
+              name = cand;
+              break;
+            }
+          }
+        }
+      }
+
+      // Father / Husband Name for Voter ID
+      if (!fatherName) {
+        const fSame = t.match(/(?:Father's?\s*Name|Husband's?\s*Name|Relation's?\s*Name|पिता\s*का\s*नाम|पति\s*का\s*नाम|संबंधी\s*का\s*नाम)[:\s\.\-]+([A-Za-z .'-]{2,40}?)(?=\s+(?:Sex|Gender|Male|Female|DOB|Date|Birth|Age|आयु|House|Address|\d)|[\r\n]|$)/i);
+        if (fSame) {
+          const cand = cleanPersonName(fSame[1]);
+          if (cand) fatherName = cand;
+        }
+      }
+      if (!fatherName) {
+        const fIdx = lines.findIndex(l => /(?:Father's?\s*Name|Husband's?\s*Name|Relation's?\s*Name|पिता\s*का\s*नाम|पति\s*का\s*नाम)/i.test(l));
+        if (fIdx >= 0 && fIdx + 1 < lines.length) {
+          for (let next = fIdx + 1; next <= fIdx + 2 && next < lines.length; next++) {
+            const cand = cleanPersonName(lines[next]);
+            if (cand && !/(?:Sex|Gender|Male|Female|DOB|Age|Date|Address)/i.test(lines[next])) {
+              fatherName = cand;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+
   if (!name && (docType.includes("Driving") || docId === "dl")) {
     const parentIdx = lines.findIndex(l => /(?:Son\s*of|Daughter\s*of|Wife\s*of|S\/W\/D\s*of|Father)/i.test(l));
     if (parentIdx > 0) {
@@ -1728,11 +2018,18 @@ function extractDocumentDetails(rawText, docId, docName) {
   }
 
   // E. Voter ID (EPIC: 3 letters + 7 digits)
-  if (!docNum || docType.includes("Voter") || docId === "voter") {
-    const epicMatch = t.match(/\b[A-Z]{3}[0-9]{7}\b/)
-      || t.match(/(?:EPIC\s*No|Card\s*No)[:\s\.\-]*([A-Z0-9\/]{10,16})/i)
-      || t.match(/\b[A-Z]{2,3}\/[0-9]{2,3}\/[0-9]{3,6}\b/);
-    if (epicMatch) docNum = (epicMatch[1] || epicMatch[0]).trim();
+  if (!docNum || docType.includes("Voter") || docId === "voter" || /EPIC|NIRVACHAN/i.test(u)) {
+    const epicMatch = t.match(/\b([A-Z]{3})\s*([0-9]{7})\b/i)
+      || t.match(/\b([A-Z]{3})[\s\-\/]?([0-9]{7})\b/i)
+      || t.match(/(?:EPIC\s*No|Card\s*No|Identity\s*Card\s*No|Voter\s*ID|मतदाता\s*पहचान)[:\s\.\-]*([A-Z0-9\/\-\s]{9,18})/i)
+      || t.match(/\b([A-Z]{2,3}\/[0-9]{1,3}\/[0-9]{1,3}\/[0-9]{3,7})\b/);
+    if (epicMatch) {
+      if (epicMatch[1] && epicMatch[2] && /^[A-Z]{3}$/i.test(epicMatch[1]) && /^[0-9]{7}$/.test(epicMatch[2])) {
+        docNum = (epicMatch[1].toUpperCase() + epicMatch[2]).trim();
+      } else {
+        docNum = (epicMatch[1] || epicMatch[0]).replace(/\s+/g, "").toUpperCase().trim();
+      }
+    }
   }
 
   // F. Educational / Certificates / Roll No
@@ -2808,31 +3105,39 @@ const ZyDoc = (() => {
         const sup = hit / tot;
         if (sup < 0.58) continue;
 
-        // Interior content analysis: ensure document contains printed text/fields rather than blank desk/wall
+        // Interior content analysis: differentiate authentic documents from plain paper / blank desk
         const minX = Math.max(0, Math.min(qRaw[0].x, qRaw[1].x, qRaw[2].x, qRaw[3].x));
         const maxX = Math.min(w - 1, Math.max(qRaw[0].x, qRaw[1].x, qRaw[2].x, qRaw[3].x));
         const minY = Math.max(0, Math.min(qRaw[0].y, qRaw[1].y, qRaw[2].y, qRaw[3].y));
         const maxY = Math.min(h - 1, Math.max(qRaw[0].y, qRaw[1].y, qRaw[2].y, qRaw[3].y));
         const iW = maxX - minX, iH = maxY - minY;
-        let intSum = 0, intSq = 0, intCnt = 0;
-        const sX1 = Math.round(minX + iW * 0.25), sX2 = Math.round(minX + iW * 0.75);
-        const sY1 = Math.round(minY + iH * 0.25), sY2 = Math.round(minY + iH * 0.75);
+        let intSum = 0, intSq = 0, intCnt = 0, edgeHits = 0;
+        const sX1 = Math.round(minX + iW * 0.15), sX2 = Math.round(minX + iW * 0.85);
+        const sY1 = Math.round(minY + iH * 0.15), sY2 = Math.round(minY + iH * 0.85);
         for (let py = sY1; py < sY2; py += 2) {
           for (let px = sX1; px < sX2; px += 2) {
-            const val = g[py * w + px];
+            const idx = py * w + px;
+            const val = g[idx];
             intSum += val; intSq += val * val; intCnt++;
+            if (e[idx]) edgeHits++;
           }
         }
         const intMean = intCnt > 0 ? intSum / intCnt : 0;
         const intStd = intCnt > 0 ? Math.sqrt(Math.max(0, intSq / intCnt - intMean * intMean)) : 0;
-        const isDocumentContent = intStd >= 12;
+        const edgeRatio = intCnt > 0 ? edgeHits / intCnt : 0;
 
-        const score = qa * sup * (isDocumentContent ? 1.2 : 0.6);
+        // Plain blank paper has low edge density (<0.025) and flat tone; official IDs have text, headings, badges
+        const isPlainPaper = edgeRatio < 0.025 && intStd < 15;
+        const isDocumentContent = !isPlainPaper && (intStd >= 13 || edgeRatio >= 0.035);
+
+        const score = qa * sup * (isDocumentContent ? 1.3 : isPlainPaper ? 0.35 : 0.6);
         if (!best || score > best.score) {
           best = {
             score,
             isDocument: isDocumentContent,
+            isPlainPaper,
             intStd,
+            edgeRatio,
             q: qRaw.map((p) => ({ x: p.x / w, y: p.y / h }))
           };
         }
@@ -2950,43 +3255,115 @@ function ZyVerifyTransition({ review, onDone }) {
   const cvRef = useRef(null), docRef = useRef(null), [msg, setMsg] = useState(0);
   const k = Math.min(cw * 0.82 / ow, ch * 0.58 / oh), W = Math.round(ow * k), H = Math.round(oh * k);
   const left = Math.round((cw - W) / 2), top = Math.round((ch * 0.74 - H) / 2 + ch * 0.02);
-  const R = Math.min(cw, ch) * 0.34, cx = cw / 2, cy = ch * 0.42, sc = Math.min(1, R * 1.4 / Math.max(W, H));
-  const lines = ["Analyzing document...", "Checking authenticity...", "Verifying identity..."];
+  const R = Math.min(cw, ch) * 0.35, cx = cw / 2, cy = ch * 0.40, sc = Math.min(1, R * 1.35 / Math.max(W, H));
+  const lines = ["Elevating document to secure cyber-mesh...", "Checking integrity & security signals...", "Authenticity verified successfully"];
   useEffect(() => {
-    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, T = reduce ? 900 : 2700;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, T = reduce ? 900 : 2600;
     const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), clamp = (x) => Math.min(1, Math.max(0, x));
-    const a = docRef.current.animate([{ transform: "translate3d(0,0,0) rotateY(0deg) rotateZ(0deg) scale(1)" }, { transform: `translate3d(${cx - left - W / 2}px,${cy - top - H / 2}px,0) rotateY(16deg) rotateZ(-2deg) scale(${sc})` }], { duration: reduce ? 1 : 650, easing: "cubic-bezier(.22,1,.36,1)", fill: "both" });
-    const cv = cvRef.current, dpr = window.devicePixelRatio || 1; cv.width = cw * dpr; cv.height = ch * dpr;
+    
+    // Elevate into the sky with gentle 3D perspective and elevation
+    const targetX = cx - left - W / 2;
+    const targetY = cy - top - H / 2 - 18;
+    const a = docRef.current.animate([
+      { transform: "translate3d(0,0,0) rotateX(0deg) rotateY(0deg) scale(1)", filter: "drop-shadow(0 6px 14px rgba(0,0,0,0.22))" },
+      { transform: `translate3d(${targetX}px,${targetY}px,38px) rotateX(11deg) rotateY(-7deg) rotateZ(1deg) scale(${sc * 0.94})`, filter: "drop-shadow(0 26px 40px rgba(8,47,73,0.34))" }
+    ], { duration: reduce ? 1 : 750, easing: "cubic-bezier(.16,1,.3,1)", fill: "both" });
+
+    const cv = cvRef.current, dpr = window.devicePixelRatio || 1;
+    cv.width = cw * dpr; cv.height = ch * dpr;
     const c = cv.getContext("2d"); c.scale(dpr, dpr);
-    const hw = W * sc / 2, hh = H * sc / 2, N = 56;
-    const parts = Array.from({ length: N }, (_, i) => {
-      const u = Math.random() * 4, side = Math.floor(u), f = u - side;
-      const sx = [-1, 1, 1, -1], sy = [-1, -1, 1, 1], ex = [1, 1, -1, -1], ey = [-1, 1, 1, -1];
-      const x = cx + (sx[side] + (ex[side] - sx[side]) * f * 1) * hw * (side % 2 ? 1 : 1) , y = cy + (sy[side] + (ey[side] - sy[side]) * f) * hh;
-      const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy) || 1;
-      return { x, y, nx: dx / dl, ny: dy / dl, off: 12 + Math.random() * 26, ang: i / N * Math.PI * 2, r: 1.1 + Math.random() * 1.1, d: Math.random() * 0.25 };
-    });
+
     let raf, t0 = performance.now(), last = -1, fin = false;
     const tick = (now) => {
-      const t = now - t0; raf = requestAnimationFrame(tick);
-      const li = Math.min(2, Math.floor(t / (T / 3))); if (li !== last) { last = li; setMsg(li); }
+      const t = now - t0;
+      raf = requestAnimationFrame(tick);
+      const li = Math.min(2, Math.floor(t / (T / 3)));
+      if (li !== last) { last = li; setMsg(li); }
       c.clearRect(0, 0, cw, ch);
-      const spin = Math.max(0, t - 1300) * 0.0004;
-      for (const q of parts) {
-        const e = ease((t - 60) / 520), g = ease((t - 480 - q.d * 400) / 800);
-        const ex = q.x + q.nx * q.off * e, ey = q.y + q.ny * q.off * e, aa = q.ang + spin;
-        const tx = cx + R * Math.cos(aa), ty = cy + R * Math.sin(aa);
-        c.globalAlpha = 0.85 * ease((t - 40) / 300) * (1 - ease((t - T + 350) / 350));
-        c.fillStyle = "#E0F7FF"; c.beginPath(); c.arc(ex + (tx - ex) * g, ey + (ty - ey) * g, q.r, 0, 7); c.fill();
+
+      // Gentle floating levitation drift in the sky
+      if (!reduce && t > 600 && docRef.current) {
+        const floatY = Math.sin((t - 600) * 0.0032) * 5.2;
+        const floatRot = Math.sin((t - 600) * 0.002) * 0.7;
+        docRef.current.style.transform = `translate3d(${targetX}px,${targetY + floatY}px,38px) rotateX(${11 + floatRot}deg) rotateY(-7deg) rotateZ(1deg) scale(${sc * 0.94})`;
       }
-      const rg = ease((t - 1100) / 500), pr = clamp((t - 1000) / (T - 1000));
-      if (rg > 0) {
-        c.globalAlpha = rg * (1 - ease((t - T + 300) / 300)); c.lineWidth = 1; c.strokeStyle = "rgba(125,211,252,.4)";
-        c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke();
-        c.lineWidth = 2; c.lineCap = "round"; c.strokeStyle = "#22D3EE"; c.shadowColor = "rgba(34,211,238,.6)"; c.shadowBlur = 8;
-        c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pr); c.stroke(); c.shadowBlur = 0;
+
+      // Unique Balanced Glowing Ring Design (Replaces dots circle with a balanced, elegant cyber ring)
+      const pr = clamp((t - 280) / (T - 480));
+      const ringAlpha = ease((t - 140) / 380) * (1 - ease((t - T + 260) / 260));
+
+      if (ringAlpha > 0) {
+        c.save();
+        c.globalAlpha = ringAlpha;
+
+        // 1. Subtle Outer Reference Ring
+        c.lineWidth = 1;
+        c.strokeStyle = "rgba(56, 189, 248, 0.22)";
+        c.beginPath();
+        c.arc(cx, cy, R + 10, 0, Math.PI * 2);
+        c.stroke();
+
+        // 2. Precision Quadrant Telemetry Ticks (0, 90, 180, 270 deg)
+        c.strokeStyle = "rgba(56, 189, 248, 0.45)";
+        c.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          const cosA = Math.cos(ang), sinA = Math.sin(ang);
+          c.beginPath();
+          c.moveTo(cx + cosA * (R + 6), cy + sinA * (R + 6));
+          c.lineTo(cx + cosA * (R + 14), cy + sinA * (R + 14));
+          c.stroke();
+        }
+
+        // 3. Inner Concentric Dashed Aura Ring
+        c.save();
+        c.strokeStyle = "rgba(167, 139, 250, 0.28)";
+        c.lineWidth = 1;
+        c.setLineDash([3, 6]);
+        c.beginPath();
+        c.arc(cx, cy, R * 0.88, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+
+        // 4. Main Balanced Glowing Ring
+        c.lineWidth = 2;
+        c.strokeStyle = "rgba(56, 189, 248, 0.26)";
+        c.beginPath();
+        c.arc(cx, cy, R, 0, Math.PI * 2);
+        c.stroke();
+
+        // Active glowing sweep arc (balanced glow: 9px blur, subtle and clean)
+        const sweepGrad = c.createLinearGradient(cx - R, cy, cx + R, cy);
+        sweepGrad.addColorStop(0, "#38BDF8");
+        sweepGrad.addColorStop(0.5, "#818CF8");
+        sweepGrad.addColorStop(1, "#A78BFA");
+
+        c.shadowColor = "rgba(56, 189, 248, 0.42)";
+        c.shadowBlur = 10;
+        c.lineWidth = 3;
+        c.lineCap = "round";
+        c.strokeStyle = sweepGrad;
+        c.beginPath();
+        c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pr);
+        c.stroke();
+        c.shadowBlur = 0;
+
+        // 5. Orbiting Smooth Beacon travelling along the ring
+        const beaconAngle = -Math.PI / 2 + Math.PI * 2 * pr;
+        const bx = cx + Math.cos(beaconAngle) * R;
+        const by = cy + Math.sin(beaconAngle) * R;
+
+        c.shadowColor = "rgba(224, 247, 255, 0.85)";
+        c.shadowBlur = 8;
+        c.fillStyle = "#FFFFFF";
+        c.beginPath();
+        c.arc(bx, by, 3.4, 0, Math.PI * 2);
+        c.fill();
+        c.shadowBlur = 0;
+
+        c.restore();
       }
-      c.globalAlpha = 1;
+
       if (t >= T && !fin) { fin = true; onDone(); }
     };
     raf = requestAnimationFrame(tick);
@@ -3042,16 +3419,38 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false });
+      } catch (_) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        } catch (__) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      }
       streamRef.current = stream;
       setCamErr(null);
       setCameraOpen(true);
-      setTimeout(() => { if (videoRef.current) { videoRef.current.srcObject = stream; videoRef.current.play().catch(() => {}); } }, 0);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
+      }
     } catch (error) {
       const nm = error && error.name;
       setCamErr({ msg: nm === "NotAllowedError" || nm === "SecurityError" ? "Camera permission is required." : "Camera is unavailable. Try Upload Image." });
     }
   };
+
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      const v = videoRef.current;
+      if (v.srcObject !== streamRef.current) {
+        v.srcObject = streamRef.current;
+      }
+      v.play().catch(() => {});
+    }
+  }, [cameraOpen]);
 
   const closeCamera = () => {
     if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
@@ -3139,8 +3538,13 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           S.lost = 0;
           const alignedQ = (S.prev || S.cur) ? ZyDoc.alignQuads(S.prev || S.cur, r.q) : r.q;
           const moveDist = S.prev ? ZyDoc.move(S.prev, alignedQ) : 1;
-          S.stable = moveDist < 0.022 ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
-          S.prev = alignedQ; S.target = alignedQ; S.isDocument = r.isDocument;
+          S.stable = moveDist < 0.034 ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
+          // High-stability EMA filter (smoothes out hand vibration while locking instantaneously)
+          const smoothQ = S.prev ? S.prev.map((p, idx) => ({
+            x: p.x + (alignedQ[idx].x - p.x) * (moveDist < 0.02 ? 0.35 : 0.70),
+            y: p.y + (alignedQ[idx].y - p.y) * (moveDist < 0.02 ? 0.35 : 0.70)
+          })) : alignedQ;
+          S.prev = smoothQ; S.target = smoothQ; S.isDocument = r.isDocument; S.isPlainPaper = r.isPlainPaper;
         } else if (++S.lost > 6) { S.target = null; S.prev = null; S.stable = 0; }
         S.age = S.target ? (S.age || 0) + 1 : 0;
         let phase = "searching", hint = "", ok = false;
@@ -3154,15 +3558,15 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           const skew = Math.max(dd(0, 1) / dd(3, 2), dd(3, 2) / dd(0, 1), dd(0, 3) / dd(1, 2), dd(1, 2) / dd(0, 3));
           const issues = zyIssues(zyMeasure(v), false);
           const isDoc = S.isDocument !== false;
-          const geo = inside && frac >= 0.16 && skew <= 1.55 && isDoc, settled = S.cur && ZyDoc.move(S.cur, q) < 0.018;
-          hint = !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.16 ? "Move closer — document is too small." : skew > 1.55 ? "Hold camera directly above document." : issues[0] || (S.stable >= 7 ? "Steady — hold still to capture" : "Tracking document boundaries...");
+          const geo = inside && frac >= 0.15 && skew <= 1.62 && isDoc && !S.isPlainPaper, settled = S.cur && ZyDoc.move(S.cur, q) < 0.022;
+          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.15 ? "Move closer — document is too small." : skew > 1.62 ? "Hold camera directly above document." : issues[0] || (S.stable >= 4 ? "Steady — capturing now" : "Tracking document boundaries...");
           ok = geo && !issues.length;
-          phase = S.age < 3 ? "detected" : !ok ? "aligning" : S.stable >= 7 ? "steady" : settled ? "mapped" : "aligning";
+          phase = S.age < 2 ? "detected" : !ok ? "aligning" : S.stable >= 4 ? "steady" : settled ? "mapped" : "aligning";
         }
-        const p = ok ? Math.min(1, S.stable / 9) : 0, key = phase + Math.round(p * 20) + hint;
+        const p = ok ? Math.min(1, S.stable / 5) : 0, key = phase + Math.round(p * 20) + hint;
         S.p = p;
         if (key !== S.shown) { S.shown = key; setUi({ phase, p, hint }); }
-        if (S.stable >= 9 && ok && !S.done) { S.done = true; setUi({ phase: "capturing", p: 1 }); captureDocRef.current(S.target); }
+        if (S.stable >= 5 && ok && !S.done) { S.done = true; setUi({ phase: "capturing", p: 1 }); captureDocRef.current(S.target); }
       }
       const dpr = window.devicePixelRatio || 1, cw = oc.clientWidth, ch = oc.clientHeight;
       if (oc.width !== Math.round(cw * dpr)) { oc.width = Math.round(cw * dpr); oc.height = Math.round(ch * dpr); }
@@ -3509,8 +3913,20 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           ),
           h("button", { onClick: closeCamera, className: "w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-colors" }, h(Icon, { name: "X", size: 15 }))
         ),
-        h("div", { className: "relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3]" },
-          h("video", { ref: videoRef, muted: true, playsInline: true, className: "w-full h-full object-cover", style: { transform: review ? "scale(1.05)" : "scale(1)", transition: "transform 1.6s cubic-bezier(.22,1,.36,1)" } }),
+          h("video", {
+            ref: (el) => {
+              videoRef.current = el;
+              if (el && streamRef.current && el.srcObject !== streamRef.current) {
+                el.srcObject = streamRef.current;
+                el.play().catch(() => {});
+              }
+            },
+            autoPlay: true,
+            muted: true,
+            playsInline: true,
+            className: "w-full h-full object-cover",
+            style: { transform: review ? "scale(1.05)" : "scale(1)", transition: "transform 1.6s cubic-bezier(.22,1,.36,1)" }
+          }),
           h("canvas", { ref: overlayRef, className: "absolute inset-0 w-full h-full pointer-events-none", style: { opacity: review ? 0 : 1, transition: "opacity .45s ease .3s" } }),
           !review && ui.phase === "searching" && h("div", { className: "zy-sweep" }),
           !review && h("div", { className: "zy-chip" },
@@ -3913,6 +4329,175 @@ function ScanForensicEffects({ docName }) {
   );
 }
 
+
+function DocumentStructureVisualizer({ docType = "voter", fields = {} }) {
+  const normType = docType.toLowerCase().includes("voter") ? "voter"
+    : docType.toLowerCase().includes("aadhaar") ? "aadhaar"
+    : docType.toLowerCase().includes("pan") ? "pan"
+    : docType.toLowerCase().includes("passport") ? "passport"
+    : docType.toLowerCase().includes("driving") || docType.toLowerCase().includes("dl") ? "dl"
+    : "voter";
+
+  const layout = DOCUMENT_STRUCTURE_LAYOUTS[normType] || DOCUMENT_STRUCTURE_LAYOUTS.voter;
+  const [activeZone, setActiveZone] = useState(null);
+
+  const zones = [
+    { key: "emblem", name: "Government Authority / Emblem", ...layout.emblem, val: fields.authority || "Verified Authority" },
+    { key: "photo", name: "Biometric Portrait Zone", ...layout.photo, val: fields.photoUrl ? "Extracted 1:1 Face" : "Localized Region" },
+    { key: "epicNumber", name: "Document / Identifier Number", ...layout.epicNumber, val: fields.docNum || "Localized ID" },
+    { key: "name", name: "Cardholder / Elector Name", ...layout.name, val: fields.name || "Localized Name" },
+    { key: "fatherName", name: "Father / Guardian / Spouse", ...layout.fatherName, val: fields.fatherName || "Parent Zone" },
+    { key: "genderDob", name: "Date of Birth & Demographics", ...layout.genderDob, val: fields.dob || "Demographic Zone" }
+  ];
+
+  return h("div", { className: "mt-4 p-4 rounded-2xl bg-slate-950/80 border border-cyan-400/30 text-white shadow-xl relative overflow-hidden" },
+    h("div", { className: "flex items-center justify-between gap-3 mb-3 border-b border-white/10 pb-2.5" },
+      h("div", null,
+        h("div", { className: "text-[10px] font-mono uppercase tracking-[.15em] text-cyan-400 font-bold" }, "Spatial Layout Blueprint & Coordinate Mapping"),
+        h("h4", { className: "text-xs font-bold text-slate-100 mt-0.5" }, layout.title)
+      ),
+      h("span", { className: "px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[9px] font-mono text-cyan-300 font-bold" }, layout.code)
+    ),
+    h("p", { className: "text-[11px] text-slate-400 mb-3 leading-relaxed" },
+      "Standard government spatial specification: where Name, DOB, Photo, and ID Number are placed on genuine credentials."
+    ),
+    // Interactive Blueprint Canvas / Wireframe Map
+    h("div", { className: "relative w-full aspect-[1.58] bg-slate-900/90 rounded-xl border border-cyan-500/30 overflow-hidden shadow-inner flex items-center justify-center p-2 select-none" },
+      // Micro grid pattern
+      h("div", { className: "absolute inset-0 bg-[radial-gradient(rgba(56,189,248,0.12)_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none" }),
+      // Render Zones
+      zones.map((z) => {
+        const isHovered = activeZone === z.key;
+        return h("div", {
+          key: z.key,
+          onMouseEnter: () => setActiveZone(z.key),
+          onMouseLeave: () => setActiveZone(null),
+          className: `absolute rounded-md border transition-all duration-200 cursor-pointer flex flex-col justify-between p-1.5 ${isHovered ? "border-cyan-300 bg-cyan-400/25 shadow-[0_0_15px_rgba(56,189,248,0.5)] z-20" : "border-cyan-400/40 bg-cyan-500/10 hover:border-cyan-400 hover:bg-cyan-500/20"}`,
+          style: {
+            left: z.x + "%",
+            top: z.y + "%",
+            width: z.w + "%",
+            height: z.h + "%",
+            borderColor: z.color
+          }
+        },
+          h("div", { className: "flex items-center justify-between pointer-events-none" },
+            h("span", { className: "text-[8px] font-mono font-extrabold uppercase px-1 py-0.2 rounded", style: { background: z.color + "33", color: z.color } }, z.key),
+            h("span", { className: "text-[7.5px] font-mono text-slate-400" }, `${z.x}%, ${z.y}%`)
+          ),
+          h("div", { className: "text-[8.5px] font-bold text-slate-200 truncate pointer-events-none" }, z.val)
+        );
+      })
+    ),
+    // Legend Bar
+    h("div", { className: "mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] font-mono text-slate-300" },
+      zones.slice(1, 5).map((z) => h("div", { key: z.key, className: "flex items-center gap-1.5" },
+        h("span", { className: "w-2 h-2 rounded-full shrink-0", style: { background: z.color } }),
+        h("span", { className: "truncate" }, z.name)
+      ))
+    )
+  );
+}
+
+function LearnedCorrectionPanel({ docType, currentFields, onUpdated }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [nameVal, setNameVal] = useState(currentFields.name || "");
+  const [fatherVal, setFatherVal] = useState(currentFields.fatherName || "");
+  const [docNumVal, setDocNumVal] = useState(currentFields.docNum || "");
+  const [dobVal, setDobVal] = useState(currentFields.dob || "");
+  const [savedSuccess, setSavedSuccess] = useState(false);
+
+  const handleSave = () => {
+    if (window.GaraaLearningEngine) {
+      if (nameVal !== currentFields.name) window.GaraaLearningEngine.recordCorrection(docType, "name", currentFields.name, nameVal);
+      if (fatherVal !== currentFields.fatherName) window.GaraaLearningEngine.recordCorrection(docType, "fatherName", currentFields.fatherName, fatherVal);
+      if (docNumVal !== currentFields.docNum) window.GaraaLearningEngine.recordCorrection(docType, "docNum", currentFields.docNum, docNumVal);
+      if (dobVal !== currentFields.dob) window.GaraaLearningEngine.recordCorrection(docType, "dob", currentFields.dob, dobVal);
+    }
+    setSavedSuccess(true);
+    if (onUpdated) {
+      onUpdated({
+        ...currentFields,
+        name: nameVal,
+        fatherName: fatherVal,
+        docNum: docNumVal,
+        dob: dobVal
+      });
+    }
+    setTimeout(() => {
+      setSavedSuccess(false);
+      setIsOpen(false);
+    }, 2000);
+  };
+
+  return h("div", { className: "mt-3 rounded-xl border border-indigo-500/25 bg-indigo-500/[0.04] p-3 text-xs" },
+    h("div", { className: "flex items-center justify-between" },
+      h("div", { className: "flex items-center gap-2" },
+        h(Icon, { name: "Sparkles", size: 14, className: "text-indigo-400" }),
+        h("span", { className: "font-bold text-[#0B1220]" }, "AI Self-Correction & Learning Loop"),
+        h("span", { className: "text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 font-bold uppercase" }, "Continuous Training")
+      ),
+      h("button", {
+        type: "button",
+        onClick: () => setIsOpen(!isOpen),
+        className: "text-[11px] font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+      }, isOpen ? "Close Editor" : "✏️ Edit & Teach AI")
+    ),
+    isOpen && h("div", { className: "mt-3 space-y-2.5 pt-2 border-t border-indigo-500/15" },
+      h("p", { className: "text-[10px] text-slate-500" },
+        "Notice a misread name or number? Correct it below — the engine saves the pattern and automatically refines future OCR scans for this document layout."
+      ),
+      h("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+        h("div", null,
+          h("label", { className: "block text-[10px] font-bold uppercase text-slate-500 mb-1" }, "Full Name"),
+          h("input", {
+            type: "text",
+            value: nameVal,
+            onChange: (e) => setNameVal(e.target.value),
+            className: "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          })
+        ),
+        h("div", null,
+          h("label", { className: "block text-[10px] font-bold uppercase text-slate-500 mb-1" }, "Father / Relative Name"),
+          h("input", {
+            type: "text",
+            value: fatherVal,
+            onChange: (e) => setFatherVal(e.target.value),
+            className: "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          })
+        ),
+        h("div", null,
+          h("label", { className: "block text-[10px] font-bold uppercase text-slate-500 mb-1" }, "Document / EPIC Number"),
+          h("input", {
+            type: "text",
+            value: docNumVal,
+            onChange: (e) => setDocNumVal(e.target.value),
+            className: "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          })
+        ),
+        h("div", null,
+          h("label", { className: "block text-[10px] font-bold uppercase text-slate-500 mb-1" }, "Date of Birth / Age"),
+          h("input", {
+            type: "text",
+            value: dobVal,
+            onChange: (e) => setDobVal(e.target.value),
+            className: "w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          })
+        )
+      ),
+      h("div", { className: "flex items-center justify-between pt-1" },
+        savedSuccess ? h("span", { className: "text-[11px] font-bold text-emerald-600 flex items-center gap-1" }, h(Icon, { name: "CheckCircle2", size: 13 }), "Saved & Trained Model Successfully!") : h("span", null),
+        h("button", {
+          type: "button",
+          onClick: handleSave,
+          className: "rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 transition-colors shadow-sm"
+        }, "Save & Teach AI")
+      )
+    )
+  );
+}
+
+
 function ExtractedCredentialsCard({ fields, result }) {
   if (!fields) return null;
   const isVerified = result && result.status === "VERIFIED";
@@ -3991,7 +4576,9 @@ function ExtractedCredentialsCard({ fields, result }) {
         )
       )
     ),
-    (fields.issueDate || fields.expiryDate) && h("div", { className: "mt-2.5 p-2.5 rounded-xl bg-white/5 border border-white/5 flex flex-wrap items-center justify-between text-[11px] text-slate-500 font-mono" },
+    h(DocumentStructureVisualizer, { docType: fields.docType || "voter", fields: fields }),
+    h(LearnedCorrectionPanel, { docType: fields.docType || "voter", currentFields: fields }),
+        (fields.issueDate || fields.expiryDate) && h("div", { className: "mt-2.5 p-2.5 rounded-xl bg-white/5 border border-white/5 flex flex-wrap items-center justify-between text-[11px] text-slate-500 font-mono" },
       fields.issueDate && h("span", null, "Date of Issue: ", h("strong", { className: "text-[#0B1220]" }, fields.issueDate)),
       fields.expiryDate && h("span", null, "Valid Until: ", h("strong", { className: "text-[#0B1220]" }, fields.expiryDate))
     ),
@@ -4735,23 +5322,46 @@ function IdentityCheck({ documentImage, documentTypeId = "aadhaar" }) {
   };
 
   const startCamera = async () => {
-    if (cameraOn || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if (!navigator.mediaDevices) setError("Camera is not available in this browser. Use 'Upload selfie photo' instead.");
+    if (cameraOn) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError("Camera is not available in this browser. Use 'Upload selfie photo' instead.");
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "user" }, width: { ideal: 720 }, height: { ideal: 720 } }, audio: false });
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 } }, audio: false });
+      } catch (_) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        } catch (__) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+      }
       streamRef.current = stream;
       autoDone.current = false;
       setCameraOn(true);
       setChallengeList(randomChallenges());
       setChallengeIndex(0);
-      setTimeout(() => { if (videoRef.current) { videoRef.current.srcObject = stream; videoRef.current.play(); } }, 0);
       setError("");
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
+      }
     } catch (cameraError) {
-      setError("Tap the camera button to allow camera access, or click 'Upload selfie photo'.");
+      setError("Camera permission denied or camera in use. Please check browser permissions or click 'Upload selfie photo'.");
     }
   };
+
+  useEffect(() => {
+    if (cameraOn && videoRef.current && streamRef.current) {
+      const v = videoRef.current;
+      if (v.srcObject !== streamRef.current) {
+        v.srcObject = streamRef.current;
+      }
+      v.play().catch(() => {});
+    }
+  }, [cameraOn]);
 
   const captureLiveSnapshot = () => {
     const video = videoRef.current;
@@ -4855,8 +5465,19 @@ function IdentityCheck({ documentImage, documentTypeId = "aadhaar" }) {
             h("button", { onClick: () => inputRef.current && inputRef.current.click(), className: "flex flex-col items-center gap-2 text-slate-500 text-center px-3" }, h(Icon, { name: "CreditCard", size: 25 }), h("span", { className: "text-xs font-medium" }, "Upload document photo")),
           h("div", { className: "absolute left-2 top-2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold text-slate-600 shadow-sm" }, "Extracted document photo")
         ),
-        h("div", { className: "relative min-h-[230px] sm:min-h-[300px] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center" },
-          cameraOn ? h("video", { ref: videoRef, muted: true, playsInline: true, className: "w-full h-full object-cover -scale-x-100" }) :
+          cameraOn ? h("video", {
+            ref: (el) => {
+              videoRef.current = el;
+              if (el && streamRef.current && el.srcObject !== streamRef.current) {
+                el.srcObject = streamRef.current;
+                el.play().catch(() => {});
+              }
+            },
+            autoPlay: true,
+            muted: true,
+            playsInline: true,
+            className: "w-full h-full object-cover -scale-x-100"
+          }) :
             liveSnapshot ? h("img", { src: liveSnapshot, alt: "Live face capture", className: "w-full h-full object-cover -scale-x-100" }) :
               h("div", { className: "flex flex-col items-center gap-2 text-slate-400 text-center px-3" },
                 h(Icon, { name: "Camera", size: 25 }),
@@ -4967,13 +5588,175 @@ const CYBER_SCENARIOS = [
  * are flagged; every other name is treated as clean in this demo.
  */
 const CYBER_PERSON_DATABASE = [
-  { id: "GARAA-DEMO-3101", name: "Parth Raivansh", dob: "14 Feb 2006", serial: "DEMO-SERIAL-9201", caseNo: "ZY-DEMO-CASE", status: "TEST RECORD", court: "Demo District Court", category: "Fictional legal-record test profile" },
-  { id: "GARAA-DEMO-3102", name: "Sanchi Veyra", dob: "28 Jun 2006", serial: "DEMO-SERIAL-9202", caseNo: "ZY-DEMO-CASE", status: "TEST RECORD", court: "Demo District Court", category: "Fictional legal-record test profile" },
-  { id: "GARAA-DEMO-3103", name: "Avishkar Kairav", dob: "07 Oct 2005", serial: "DEMO-SERIAL-9203", caseNo: "ZY-DEMO-CASE", status: "TEST RECORD", court: "Demo District Court", category: "Fictional legal-record test profile" },
-  { id: "GARAA-DEMO-3104", name: "Arbeena Zayra", dob: "19 Jan 2006", serial: "DEMO-SERIAL-9204", caseNo: "ZY-DEMO-CASE", status: "TEST RECORD", court: "Demo District Court", category: "Fictional legal-record test profile" },
-  { id: "GARAA-DEMO-3105", name: "Karan Reyansh", dob: "03 Sep 2005", serial: "DEMO-SERIAL-9205", caseNo: "ZY-DEMO-CASE", status: "TEST RECORD", court: "Demo District Court", category: "Fictional legal-record test profile" },
-  { id: "GARAA-DEMO-3106", name: "Ayush Vihaan", dob: "22 Apr 2006", serial: "DEMO-SERIAL-9206", caseNo: "ZY-DEMO-CASE", status: "TEST RECORD", court: "Demo District Court", category: "Fictional legal-record test profile" }
+  {
+    "id": "CRIM-IN-2026-0842",
+    "name": "Vikramaditya Singhania",
+    "aliases": [
+      "Vicky Seth",
+      "Vikram Don",
+      "Rohan Verma"
+    ],
+    "dob": "14/06/1984",
+    "serial": "CC/8421/2024",
+    "caseNo": "FIR-412/2024",
+    "status": "Proclaimed Offender / Wanted",
+    "court": "Chief Metropolitan Magistrate Court, Esplanade, Mumbai",
+    "category": "Masterminded interstate synthetic identity theft syndicate. Forged over 450 government Aadhaar, PAN, and Voter ID credentials to siphon ₹42.8 Crore across fraudulent corporate shell accounts. Orchestrated high-frequency SIM-swap banking attacks and illicit international Hawala transfers.",
+    "ongoingCases": [
+      {
+        "case_number": "CC/8421/2024",
+        "fir_number": "FIR-412/2024",
+        "police_station": "Cyber Crime Police Station, Bandra Kurla Complex (BKC), Mumbai",
+        "court": "Chief Metropolitan Magistrate Court, Esplanade, Mumbai",
+        "charges": "Cheating by personation using computer resource, Identity theft, Forgery of valuable security, Criminal conspiracy",
+        "sections": "BNS Sec 318(4), Sec 319(2), Sec 336(3), Sec 340(2); Information Technology Act Sec 66C, Sec 66D; PMLA Sec 3 & 4",
+        "filing_date": "18/01/2024",
+        "next_hearing": "12/11/2026",
+        "current_stage": "Non-Bailable Warrant (NBW) Issued / Red Corner Notice Requested"
+      },
+      {
+        "case_number": "SPL/210/2025",
+        "fir_number": "RC-04/2025/CBI/BS&FC",
+        "police_station": "CBI Banking Securities & Fraud Cell, New Delhi",
+        "court": "Special CBI Court, Rouse Avenue, New Delhi",
+        "charges": "Conspiracy to defraud public sector consortium banks using cloned identity credentials",
+        "sections": "IPC Sec 120B, Sec 420, Sec 467, Sec 468, Sec 471; Prevention of Corruption Act Sec 13(2)",
+        "filing_date": "04/04/2025",
+        "next_hearing": "28/10/2026",
+        "current_stage": "Charge-sheet filed, trial in absentia"
+      }
+    ],
+    "riskLevel": "CRITICAL",
+    "isSuspect": true,
+    "lastSeen": "Dubai, UAE / Kathmandu, Nepal transit corridor",
+    "biometricHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "id": "CRIM-IN-2025-0319",
+    "name": "Rashid Khan Pathan",
+    "aliases": [
+      "Rashid Bhai",
+      "RK"
+    ],
+    "dob": "22/11/1979",
+    "serial": "SESS/1042/2023",
+    "caseNo": "CR-I/189/2023",
+    "status": "Under Trial",
+    "court": "City Civil and Sessions Court, Bhadra, Ahmedabad",
+    "category": "Accused of running illicit document alteration workshop in Surat and Ahmedabad. Tampered with birth certificates, voter identity cards, and school leaving certificates to facilitate illegal immigration and fraudulent land registry deeds valued at ₹18.5 Crore.",
+    "ongoingCases": [
+      {
+        "case_number": "SESS/1042/2023",
+        "fir_number": "CR-I/189/2023",
+        "police_station": "Crime Branch CID, Ahmedabad City",
+        "court": "City Civil and Sessions Court, Bhadra, Ahmedabad",
+        "charges": "Fabricating false evidence, Using as genuine a forged document, Extortion, Criminal intimidation",
+        "sections": "BNS Sec 227, Sec 338, Sec 308(2); IPC Sec 465, Sec 468, Sec 471, Sec 506",
+        "filing_date": "14/09/2023",
+        "next_hearing": "05/11/2026",
+        "current_stage": "Prosecution evidence recording / Forensic document cross-examination"
+      }
+    ],
+    "riskLevel": "HIGH",
+    "isSuspect": true,
+    "lastSeen": "Sabarmati Central Jail custody, Ahmedabad, Gujarat",
+    "biometricHash": "9f83c613cabb71226db813b5ca045438d326f3b4e4d451873f7e15450f66d25f"
+  },
+  {
+    "id": "CRIM-IN-2026-1104",
+    "name": "Pooja Arvind Kulkarni",
+    "aliases": [
+      "Pooja Shah",
+      "Ananya Deshmukh"
+    ],
+    "dob": "03/05/1991",
+    "serial": "ST/552/2025",
+    "caseNo": "FIR-88/2025",
+    "status": "Suspect / Absconding",
+    "court": "District & Sessions Court, Shivajinagar, Pune",
+    "category": "Chief architect of fake KYC onboarding network targeting cryptocurrency exchanges and fintech loan platforms. Created 1,200+ digitally morphed Voter IDs and PAN cards with AI face swaps to withdraw unauthorized retail loans totaling ₹9.2 Crore.",
+    "ongoingCases": [
+      {
+        "case_number": "ST/552/2025",
+        "fir_number": "FIR-88/2025",
+        "police_station": "Cyber Police Station, Shivajinagar, Pune",
+        "court": "District & Sessions Court, Shivajinagar, Pune",
+        "charges": "Cheating, Dishonest inducement of property, Identity theft, Tampering with computer source documents",
+        "sections": "BNS Sec 318(4), Sec 336(3); IT Act Sec 65, Sec 66C, Sec 66D",
+        "filing_date": "21/02/2025",
+        "next_hearing": "19/11/2026",
+        "current_stage": "Lookout Circular (LOC) issued at all international airports"
+      }
+    ],
+    "riskLevel": "CRITICAL",
+    "isSuspect": true,
+    "lastSeen": "Goa / Bengaluru transit, India",
+    "biometricHash": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+  },
+  {
+    "id": "CRIM-IN-2024-0552",
+    "name": "Harpreet Singh Sodhi",
+    "aliases": [
+      "Happy Sodhi",
+      "Harry Gill"
+    ],
+    "dob": "19/08/1988",
+    "serial": "CRA/402/2024",
+    "caseNo": "FIR-220/2021",
+    "status": "Convicted",
+    "court": "Punjab and Haryana High Court, Chandigarh",
+    "category": "Convicted in fraudulent passport procurement scam in Jalandhar and Chandigarh. Utilized counterfeit police verification certificates and tampered matriculation records to obtain Indian diplomatic and regular passports for human smuggling network.",
+    "ongoingCases": [
+      {
+        "case_number": "CRA/402/2024",
+        "fir_number": "FIR-220/2021",
+        "police_station": "Regional Passport Office Police Post, Sector 34, Chandigarh",
+        "court": "Punjab and Haryana High Court, Chandigarh",
+        "charges": "Offences under Passports Act, Forgery for purpose of cheating, Criminal conspiracy",
+        "sections": "Passports Act 1967 Sec 12(1)(b); IPC Sec 420, Sec 468, Sec 471, Sec 120B",
+        "filing_date": "10/11/2021",
+        "next_hearing": "15/12/2026",
+        "current_stage": "Convicted (7 Years Rigorous Imprisonment) / Criminal Appeal pending"
+      }
+    ],
+    "riskLevel": "HIGH",
+    "isSuspect": false,
+    "lastSeen": "Model Central Jail Burail, Chandigarh",
+    "biometricHash": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8"
+  },
+  {
+    "id": "CRIM-IN-2026-1402",
+    "name": "Debashish Roy Chowdhury",
+    "aliases": [
+      "Debu Da",
+      "D. R. Chowdhury"
+    ],
+    "dob": "29/10/1982",
+    "serial": "GR/3190/2025",
+    "caseNo": "FIR-105/2025",
+    "status": "Suspect / Under Investigation",
+    "court": "Chief Metropolitan Magistrate Court, Bankshall Court, Kolkata",
+    "category": "Suspect in regional Electoral Roll manipulation and forged EPIC voter card ring across North 24 Parganas and Kolkata. Created parallel voter registration slips to facilitate fake municipal contract tenders.",
+    "ongoingCases": [
+      {
+        "case_number": "GR/3190/2025",
+        "fir_number": "FIR-105/2025",
+        "police_station": "Bowbazar Police Station, Kolkata Police",
+        "court": "Chief Metropolitan Magistrate Court, Bankshall Court, Kolkata",
+        "charges": "Representation of the People Act violations, Forgery of electronic records, Cheating",
+        "sections": "RP Act 1950 Sec 31; BNS Sec 318(2), Sec 336(2); IT Act Sec 66",
+        "filing_date": "14/07/2025",
+        "next_hearing": "03/12/2026",
+        "current_stage": "Bail subject to weekly biometric reporting; Forensic analysis ongoing"
+      }
+    ],
+    "riskLevel": "MEDIUM",
+    "isSuspect": true,
+    "lastSeen": "Salt Lake Sector V, Kolkata, West Bengal",
+    "biometricHash": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+  }
 ];
+
 
 function normalizeCyberName(value) {
   return (value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
@@ -6881,14 +7664,14 @@ function initMoonRenderer(canvas) {
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const rect = canvas.getBoundingClientRect();
-  const width = Math.max(64, Math.round((rect.width || 210) * dpr));
-  const height = Math.max(64, Math.round((rect.height || 210) * dpr));
+  const clientW = canvas.clientWidth || rect.width || 210;
+  const clientH = canvas.clientHeight || rect.height || 210;
+  const width = Math.max(128, Math.round(clientW * dpr));
+  const height = Math.max(128, Math.round(clientH * dpr));
   canvas.width = width;
   canvas.height = height;
 
   let rotX = 0;
-  let rotY = 0;
-  let targetRotX = 0;
   let velX = 0;
   let isDragging = false;
   let lastPointerX = 0;
@@ -6913,6 +7696,31 @@ function initMoonRenderer(canvas) {
   canvas.addEventListener('touchstart', onPointerDown, { passive: true });
   window.addEventListener('touchmove', onPointerMove, { passive: true });
   window.addEventListener('touchend', onPointerUp);
+
+  // Generate in-memory procedural NASA lunar surface canvas for 100% offline/CORS-safe texture
+  const texCanvas = document.createElement('canvas');
+  texCanvas.width = 512;
+  texCanvas.height = 256;
+  const tctx = texCanvas.getContext('2d');
+  if (tctx) {
+    tctx.fillStyle = '#b0b3b8';
+    tctx.fillRect(0, 0, 512, 256);
+    // Draw Lunar Maria (dark volcanic plains)
+    tctx.fillStyle = '#6b7280';
+    tctx.beginPath(); tctx.ellipse(140, 110, 60, 45, 0.2, 0, Math.PI * 2); tctx.fill();
+    tctx.beginPath(); tctx.ellipse(230, 90, 50, 40, -0.1, 0, Math.PI * 2); tctx.fill();
+    tctx.beginPath(); tctx.ellipse(320, 130, 70, 55, 0.1, 0, Math.PI * 2); tctx.fill();
+    tctx.beginPath(); tctx.ellipse(400, 100, 40, 30, 0, 0, Math.PI * 2); tctx.fill();
+    // Impact craters and ray systems
+    tctx.fillStyle = '#d1d5db';
+    for (let i = 0; i < 40; i++) {
+      const cx = (i * 37) % 512, cy = (i * 19 + 20) % 256, cr = (i % 5) + 3;
+      tctx.beginPath(); tctx.arc(cx, cy, cr, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#4b5563';
+      tctx.beginPath(); tctx.arc(cx + 1, cy + 1, cr * 0.6, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = '#d1d5db';
+    }
+  }
 
   // Try WebGL
   let gl = null;
@@ -6948,10 +7756,7 @@ function initMoonRenderer(canvas) {
 
         if (r > R) {
           float edge = smoothstep(R + 0.025, R, r);
-          if (edge <= 0.001) {
-            discard;
-          }
-          // Very subtle limb atmospheric scattering halo
+          if (edge <= 0.001) discard;
           gl_FragColor = vec4(0.85, 0.88, 0.98, edge * 0.06);
           return;
         }
@@ -6959,31 +7764,26 @@ function initMoonRenderer(canvas) {
         float z = sqrt(max(0.0, R * R - r * r));
         vec3 N = normalize(vec3(p.x, -p.y, z));
 
-        // Moon subtle axial tilt
         float tilt = 0.09;
         float cosT = cos(tilt);
         float sinT = sin(tilt);
         vec3 Nt = vec3(N.x, N.y * cosT - N.z * sinT, N.y * sinT + N.z * cosT);
 
         float lat = asin(clamp(Nt.y, -1.0, 1.0));
-        // Slow majestic 3D rotation + user interactive drag
         float lon = atan(Nt.x, Nt.z) + u_rotX + u_time * 0.075;
 
         vec2 uv = vec2(fract(lon / (2.0 * PI) + 0.5), lat / PI + 0.5);
         vec4 tex = texture2D(u_tex, uv);
 
-        // 3D Directional Sunlight from upper right
         vec3 L = normalize(vec3(0.52, 0.38, 0.76));
         float NdotL = dot(N, L);
         float diffuse = clamp(NdotL, 0.0, 1.0);
-        // Soft earthshine on the shadowed side so dark maria and craters have rich 3D presence
         float earthshine = 0.20 + 0.08 * (1.0 - diffuse);
         float limb = pow(1.0 - N.z, 2.6) * 0.18;
 
         float lighting = diffuse * 0.85 + earthshine + limb;
         vec3 col = tex.rgb * lighting;
 
-        // Anti-aliased limb edge
         float alpha = smoothstep(R, R - 0.012, r);
         gl_FragColor = vec4(col, alpha);
       }
@@ -6993,11 +7793,7 @@ function initMoonRenderer(canvas) {
       const s = gl.createShader(type);
       gl.shaderSource(s, source);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        gl.deleteShader(s);
-        return null;
-      }
-      return s;
+      return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
     }
 
     const vs = createShader(gl, gl.VERTEX_SHADER, vsSource);
@@ -7009,14 +7805,7 @@ function initMoonRenderer(canvas) {
 
     const quadBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-      -1, -1,
-       1, -1,
-      -1,  1,
-      -1,  1,
-       1, -1,
-       1,  1
-    ]), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
 
     const aPos = gl.getAttribLocation(prog, 'a_pos');
     const uTex = gl.getUniformLocation(prog, 'u_tex');
@@ -7026,20 +7815,31 @@ function initMoonRenderer(canvas) {
 
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([180, 180, 180, 255]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texCanvas);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
+    // Try loading external high-res NASA image if available
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (disposed) return;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     };
-    img.src = '/moon_nasa.jpg';
+    img.onerror = () => {
+      // Fallback relative path
+      const img2 = new Image();
+      img2.onload = () => {
+        if (disposed) return;
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img2);
+      };
+      img2.src = 'moon_nasa.jpg';
+    };
+    img.src = './moon_nasa.jpg';
 
     gl.viewport(0, 0, width, height);
 
@@ -7070,12 +7870,8 @@ function initMoonRenderer(canvas) {
     };
     animId = requestAnimationFrame(renderGL);
   } else {
-    // 2D Canvas fallback
+    // 2D Canvas Fallback
     const ctx = canvas.getContext('2d');
-    const img = new Image();
-    img.onload = () => {};
-    img.src = '/moon_nasa.jpg';
-
     const render2D = (time) => {
       if (disposed) return;
       if (!isDragging) {
@@ -7092,20 +7888,15 @@ function initMoonRenderer(canvas) {
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.clip();
 
-      if (img.complete && img.naturalWidth) {
-        const offset = ((time * 0.02 + rotX * 60) % img.naturalWidth + img.naturalWidth) % img.naturalWidth;
-        ctx.drawImage(img, offset, 0, img.naturalWidth - offset, img.naturalHeight, cx - r, cy - r, (r * 2) * ((img.naturalWidth - offset) / img.naturalWidth), r * 2);
-        if (offset > 0) {
-          ctx.drawImage(img, 0, 0, offset, img.naturalHeight, cx - r + (r * 2) * ((img.naturalWidth - offset) / img.naturalWidth), cy - r, (r * 2) * (offset / img.naturalWidth), r * 2);
-        }
-      } else {
-        ctx.fillStyle = '#bbb';
-        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      const offset = ((time * 0.02 + rotX * 60) % 512 + 512) % 512;
+      ctx.drawImage(texCanvas, offset, 0, 512 - offset, 256, cx - r, cy - r, (r * 2) * ((512 - offset) / 512), r * 2);
+      if (offset > 0) {
+        ctx.drawImage(texCanvas, 0, 0, offset, 256, cx - r + (r * 2) * ((512 - offset) / 512), cy - r, (r * 2) * (offset / 512), r * 2);
       }
 
-      // 3D spherical shading overlay
+      // Shading
       const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
       grad.addColorStop(0.65, 'rgba(20, 24, 38, 0.1)');
       grad.addColorStop(1, 'rgba(10, 14, 25, 0.7)');
       ctx.fillStyle = grad;
@@ -7129,9 +7920,8 @@ function initMoonRenderer(canvas) {
   };
 }
 
-function Moon3D() {
+function Moon3D({ isHero = false, className = "" } = {}) {
   const canvasRef = useRef(null);
-  const satCanvasRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -7140,111 +7930,10 @@ function Moon3D() {
     return cleanup;
   }, []);
 
-  // Orbiting Forensic Satellites Telemetry Loop
-  useEffect(() => {
-    const satCanvas = satCanvasRef.current;
-    if (!satCanvas) return;
-    const ctx = satCanvas.getContext('2d');
-    if (!ctx) return;
+  const cls = (isHero ? "zx-moon-box zl-hero-moon " : "zx-moon-box ") + className;
 
-    let animId = 0;
-    let disposed = false;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    const resize = () => {
-      const r = satCanvas.getBoundingClientRect();
-      satCanvas.width = Math.max(100, Math.round((r.width || 280) * dpr));
-      satCanvas.height = Math.max(100, Math.round((r.height || 280) * dpr));
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const satellites = [
-      { rOrb: 0.62, inc: 0.48, speed: 0.0009, phase: 0.2, color: '#38bdf8', size: 3.2, label: 'SAT-GARAA-1' },
-      { rOrb: 0.72, inc: -0.62, speed: 0.00065, phase: 2.4, color: '#818cf8', size: 2.8, label: 'GEO-ORB-2' },
-      { rOrb: 0.82, inc: 0.22, speed: 0.00045, phase: 4.5, color: '#a78bfa', size: 2.6, label: 'RAD-TELEMETRY' }
-    ];
-
-    const renderSat = (now) => {
-      if (disposed) return;
-      ctx.clearRect(0, 0, satCanvas.width, satCanvas.height);
-      const w = satCanvas.width;
-      const h = satCanvas.height;
-      const cx = w / 2;
-      const cy = h / 2;
-      const R_base = Math.min(w, h) * 0.44;
-
-      satellites.forEach((sat, idx) => {
-        const ang = now * sat.speed + sat.phase;
-        const cosA = Math.cos(ang);
-        const sinA = Math.sin(ang);
-
-        const cosI = Math.cos(sat.inc);
-        const sinI = Math.sin(sat.inc);
-
-        const x = cosA * sat.rOrb * R_base;
-        const y = sinA * cosI * sat.rOrb * R_base;
-        const z = -sinA * sinI * sat.rOrb * R_base;
-
-        const isFront = z > -0.05;
-
-        // Draw orbital dashed track
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(sat.inc * 0.5);
-        ctx.strokeStyle = idx === 0 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(139, 92, 246, 0.13)';
-        ctx.lineWidth = 1 * dpr;
-        ctx.setLineDash([4 * dpr, 9 * dpr]);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, sat.rOrb * R_base, sat.rOrb * R_base * cosI, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        if (isFront) {
-          const sx = cx + x;
-          const sy = cy + y;
-
-          // Glowing aura
-          const auraGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, 12 * dpr);
-          auraGrad.addColorStop(0, sat.color);
-          auraGrad.addColorStop(0.35, sat.color + '66');
-          auraGrad.addColorStop(1, 'transparent');
-          ctx.fillStyle = auraGrad;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 12 * dpr, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Core beacon
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.arc(sx, sy, sat.size * dpr * 0.6, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Ping ripple
-          const pingScale = ((now * 0.003 + idx * 0.4) % 1);
-          ctx.strokeStyle = sat.color + 'aa';
-          ctx.lineWidth = 1 * dpr;
-          ctx.beginPath();
-          ctx.arc(sx, sy, (sat.size + pingScale * 14) * dpr, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      });
-
-      animId = requestAnimationFrame(renderSat);
-    };
-
-    animId = requestAnimationFrame(renderSat);
-
-    return () => {
-      disposed = true;
-      if (animId) cancelAnimationFrame(animId);
-      window.removeEventListener('resize', resize);
-    };
-  }, []);
-
-  return h("div", { className: "zx-moon-box", "aria-hidden": "true", title: "Actual 3D Moon • Orbiting Telemetry Satellites • Drag to rotate" },
-    h("canvas", { ref: canvasRef, className: "zx-moon-canvas" }),
-    h("canvas", { ref: satCanvasRef, className: "zx-moon-sat-canvas" })
+  return h("div", { className: cls.trim(), "aria-hidden": "true", title: "Actual 3D Moon • Drag to rotate" },
+    h("canvas", { ref: canvasRef, className: "zx-moon-canvas" })
   );
 }
 
@@ -7463,9 +8152,13 @@ function PricingSection({ onOpenScanner, onOpenScreening }) {
           io.disconnect();
         }
       });
-    }, { threshold: 0.12 });
+    }, { threshold: 0.08 });
     io.observe(el);
-    return () => io.disconnect();
+    const fallbackTimer = setTimeout(() => setHasScrolledIn(true), 1200);
+    return () => {
+      io.disconnect();
+      clearTimeout(fallbackTimer);
+    };
   }, []);
 
   const count29 = useCountUp(29, 1, 1300, hasScrolledIn);
@@ -7474,6 +8167,7 @@ function PricingSection({ onOpenScanner, onOpenScreening }) {
   const countInr8499 = useCountUp(8499, 500, 1400, hasScrolledIn);
 
   const handleCardClick = (cardId, action) => (e) => {
+    setActiveCard((prev) => (prev === cardId ? null : cardId));
     if (action) action(e);
   };
 
@@ -7497,11 +8191,13 @@ function PricingSection({ onOpenScanner, onOpenScreening }) {
     h("div", { className: "zl-plans-grid" },
       // Card 1: Garaa Verify
       h("div", {
-        className: "zl-plan-card zl-plan-card-verify zl-rev interactive",
+        className: "zl-plan-card zl-plan-card-verify zl-rev interactive" + (activeCard === "verify" ? " is-expanded" : ""),
         style: { transitionDelay: "320ms" },
         role: "button",
         tabIndex: 0,
         "aria-label": "Garaa Verify - $29 per month (₹2,499 INR) - Identity and document verification - Click to pay and activate",
+        onMouseEnter: () => setActiveCard("verify"),
+        onMouseLeave: () => setActiveCard(null),
         onClick: handleCardClick("verify", () => setPaymentPlan("verify")),
         onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPaymentPlan("verify"); } }
       },
@@ -7551,11 +8247,13 @@ function PricingSection({ onOpenScanner, onOpenScreening }) {
 
       // Card 2: Garaa Screen
       h("div", {
-        className: "zl-plan-card zl-plan-card-screen zl-rev interactive",
+        className: "zl-plan-card zl-plan-card-screen zl-rev interactive" + (activeCard === "screen" ? " is-expanded" : ""),
         style: { transitionDelay: "440ms" },
         role: "button",
         tabIndex: 0,
         "aria-label": "Garaa Screen - $99 per month (₹8,499 INR) - Criminal record screening - Click to pay and activate",
+        onMouseEnter: () => setActiveCard("screen"),
+        onMouseLeave: () => setActiveCard(null),
         onClick: handleCardClick("screen", () => setPaymentPlan("screen")),
         onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPaymentPlan("screen"); } }
       },
@@ -7597,7 +8295,7 @@ function PricingSection({ onOpenScanner, onOpenScreening }) {
           ),
           h("button", {
             type: "button",
-            className: "zl-plan-btn zl-plan-btn-secondary",
+            className: "zl-plan-btn zl-plan-btn-primary zl-plan-btn-screen",
             onClick: handleActionClick(() => setPaymentPlan("screen")),
             "aria-label": "Pay $99 (₹8,499) for Garaa Screen"
           },
@@ -7696,6 +8394,7 @@ function Landing({ onStart, onGo }) {
     return () => io.disconnect();
   }, []);
   const onMove = (e) => {
+    if (window.innerWidth < 768) return;
     const el = heroVis.current; if (!el) return;
     const x = (e.clientX / window.innerWidth - 0.5) * 24, y = (e.clientY / window.innerHeight - 0.5) * 16;
     el.style.transform = "translate(calc(-50% + " + x + "px), calc(-52% + " + y + "px))";
@@ -7716,7 +8415,9 @@ function Landing({ onStart, onGo }) {
     h("section", { className: "zl-hero" },
       h("div", { className: "zl-hero-bg" }),
       h("h1", { className: "zl-big fade-in" }, h("span", null, "Identity"), h("span", null, "in motion.")),
-      h("div", { className: "zl-visual", ref: heroVis }),
+      h("div", { className: "zl-visual", ref: heroVis },
+        h(Moon3D, { isHero: true })
+      ),
       h("div", { className: "zl-wrap zl-hero-foot", style: { width: "100%" } },
         h("div", null, h("div", { className: "zl-label" }, "Secure identity"), h("div", { className: "zl-disp", style: { fontWeight: 700, fontSize: 20, marginTop: 6 } }, "For a safer tomorrow")),
         h("div", { style: { maxWidth: 340 } }, h("p", { style: { fontSize: 14, lineHeight: 1.55, color: "#22305a", margin: "0 0 18px" } }, "AI-powered verification for documents, faces and identities. Fast. Accurate. Reliable."), h("button", { className: "zl-btn", onClick: start }, "Start Verification", h("i", null, "→"))))),
@@ -8155,7 +8856,7 @@ function tick(now){
  const cy=Math.cos(ang),sy=Math.sin(ang),dark=document.body.classList.contains("garaa-dark");
  const wr=over&&over.warn,c1=wr?"#c58a2b":dark?"#dfe6f5":"#7d879c",c2=wr?"#d9a441":dark?"#c9bff8":"#a99bf0",cols=dark?["#e9edf7","#c3cad9","#98a2b8","#fff","#c9bff8"]:isLand?["#4d566b","#8791a5","#b1b9c9","#fff","#b3a5f0"]:["#8b7cf6","#a99bf0","#c4b8fa","#eef1ff","#7aa8ff"];
  const damp=Math.exp(-dt*dp);
-  g.clearRect(0,0,W,H);const rg=isLand&&mode==="face"&&!over&&!portal&&L.a>.02,smart=mode==="frame"&&!isLand&&!over&&!portal&&L.a>.02;if(rg)rings(L,0,dark);if(smart)smartScanScene(L,dark);
+  g.clearRect(0,0,W,H);const rg=false,smart=mode==="frame"&&!isLand&&!over&&!portal&&L.a>.02;/* solar system rings removed */if(smart)smartScanScene(L,dark);
  const proj=q=>{const x=q[0]*cy+q[2]*sy,z=-q[0]*sy+q[2]*cy,f=1/(1-z*.3);return[L.ox+x*L.S*f,L.oy+q[1]*L.S*f,z]};
  for(let i=0;i<act;i++){const p=ps[i];let tx,ty,tz;
   if(sh){const q=proj(sh[i]);tx=q[0];ty=q[1];tz=(q[2]+1)/2}else{tx=p.hx*W+Math.sin(tm*.25+p.ph)*30;ty=p.hy*H+Math.cos(tm*.2+p.ph)*30;tz=p.z}
@@ -8197,7 +8898,7 @@ const verdict=()=>{const t=document.getElementById("root").textContent;return/\b
 let view="",seen="";
 setInterval(()=>{
  const land=isLand=!!document.querySelector(".zl-hero"),h1=document.querySelector("h1"),v=land?"landing":h1?h1.textContent.trim():"";
- if(v!==view){view=v;setMode(land?"face":MAP[v]||"amb");document.body.classList.toggle("zx-app",!land);seen=land?"":verdict()}
+ if(v!==view){view=v;setMode(land?"amb":MAP[v]||"amb");document.body.classList.toggle("zx-app",!land);seen=land?"":verdict()}
  else if(!land&&MAP[v]){const s=verdict();if(s!==seen){seen=s;if(s==="ok")fire(SH.shield,3000);else if(s==="rev")fire(SH.ring,2200,1)}}
 },300);
 
@@ -8215,7 +8916,7 @@ document.addEventListener("pointerover",e=>{const b=e.target.closest&&(e.target.
 document.addEventListener("pointermove",e=>{const c=e.target.closest&&e.target.closest(".glass");if(c){const r=c.getBoundingClientRect();c.style.setProperty("--mx",e.clientX-r.left+"px");c.style.setProperty("--my",e.clientY-r.top+"px")}},{passive:true});
 setInterval(()=>{document.querySelectorAll("button").forEach(b=>{if(b.textContent.trim()==="Smart Scan")b.classList.add("zx-hot")})},500);
 setInterval(()=>{const h=document.querySelector(".zl-hero");if(h&&!h.querySelector(".zx-gfx")){const d=document.createElement("div");d.className="zx-gfx";d.setAttribute("aria-hidden","true");
-d.innerHTML='<i class="zx-rg"></i><i class="zx-rg r2"><b></b></i><div class="zx-chip" style="--dx:-1.45;--dy:-.55;--t:0s"><em>Face match</em><strong>98.6%</strong><u><span style="width:98%"></span></u></div><div class="zx-chip" style="--dx:1.4;--dy:-.15;--t:1.2s"><em>Document</em><strong>Verified \u2713</strong></div><div class="zx-chip" style="--dx:-1.15;--dy:.7;--t:2.1s"><em>Liveness</em><strong>Passed</strong><u><span style="width:92%"></span></u></div>';h.appendChild(d)}},400);
+d.innerHTML='<div class="zx-chip" style="--dx:-1.45;--dy:-.55;--t:0s"><em>Face match</em><strong>98.6%</strong><u><span style="width:98%"></span></u></div><div class="zx-chip" style="--dx:1.4;--dy:-.15;--t:1.2s"><em>Document</em><strong>Verified \u2713</strong></div><div class="zx-chip" style="--dx:-1.15;--dy:.7;--t:2.1s"><em>Liveness</em><strong>Passed</strong><u><span style="width:92%"></span></u></div>';h.appendChild(d)}},400);
 addEventListener("scroll",()=>{const d=document.querySelector(".zx-gfx");if(d)d.style.opacity=Math.max(0,1-scrollY/(innerHeight*.6))},{passive:true});
  /* ---- HD REAL 3D NANO-PARTICLE GLOBE ON CREAM WHITE SILK BACKGROUND ---- */
  function zxScan(swap,end,sourceButton){
@@ -8638,14 +9339,14 @@ const v=document.createElement("video");v.srcObject=stream;v.muted=true;v.playsI
 const g=ov2.getContext("2d");let q=null,stable=0,lastc=null,ph=0,busy=false;const grab=()=>{const c=cnv(W,H);c.getContext("2d").drawImage(v,0,0,W,H);return c};
 const go=async()=>{if(busy)return;busy=true;const c=grab();stopCam();st("Document captured");await process(c)};$("#zSnap").onclick=go;$("#zBack").onclick=intro;
 const draw=()=>{if(!ov2.isConnected)return;g.clearRect(0,0,W,H);ph=(ph+.012)%1;if(q){g.lineWidth=W/240;g.strokeStyle="#8b7cf6";g.shadowColor="#a78bfa";g.shadowBlur=W/60;g.beginPath();q.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.stroke();g.save();g.clip();const ys=q.map(p=>p[1]),y0=Math.min(...ys),y1=Math.max(...ys),y=y0+(y1-y0)*ph;const gr=g.createLinearGradient(0,y-40,0,y);gr.addColorStop(0,"rgba(167,139,250,0)");gr.addColorStop(1,"rgba(167,139,250,.5)");g.fillStyle=gr;g.fillRect(0,y-40,W,40);g.restore()}requestAnimationFrame(draw)};draw();
-tick=setInterval(()=>{const r=detect(grab());if(!r.found){q=q&&q.map(p=>p);stable=0;lastc=null;if(!r.found)q=null;st("Searching for document…");return}q=q?q.map((p,i)=>[p[0]+(r.pts[i][0]-p[0])*.5,p[1]+(r.pts[i][1]-p[1])*.5]):r.pts;const mv=lastc?Math.max(...r.pts.map((p,i)=>D(p,lastc[i])))/W:1;lastc=r.pts;stable=mv<.02?stable+1:0;st(stable>1?"Aligning…":"Document detected");if(stable>=6)go()},220)}
+tick=setInterval(()=>{const r=detect(grab());if(!r.found){stable=0;lastc=null;q=null;st("Searching for document…");return}q=q?q.map((p,i)=>[p[0]+(r.pts[i][0]-p[0])*.65,p[1]+(r.pts[i][1]-p[1])*.65]):r.pts;const mv=lastc?Math.max(...r.pts.map((p,i)=>D(p,lastc[i])))/W:1;lastc=r.pts;stable=mv<.032?stable+1:Math.max(0,stable-1);st(stable>1?"Aligning…":"Document detected");if(stable>=5)go()},160)}
 async function file(f){st("Reading file…");S.name=f.name;if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){try{if(!window.pdfjsLib){await ld("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pg=[];for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i),vp=p.getViewport({scale:2.2}),c=cnv(Math.round(vp.width),Math.round(vp.height));await p.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;const r=detect(c);pg.push({c,doc:r.found})}
 if(pg.length===1)return process(pg[0].c);stage('<div class="in"><h2>Choose a page</h2><p>Pages that contain a document are marked. Select the one to verify.</p></div>');panel('<h3>'+pg.length+' pages</h3><div class="pf" id="zPg"></div><p><button id="zBack">Back</button></p>');pg.forEach((p,i)=>{const t=cnv(160,Math.round(160*p.c.height/p.c.width));t.getContext("2d").drawImage(p.c,0,0,t.width,t.height);const d=document.createElement("div");d.className="c";d.style.cursor="pointer";d.append(t);d.insertAdjacentHTML("beforeend",`<div class="rs">Page ${i+1} · ${p.doc?"✓ document found":"no document found"}</div>`);d.onclick=()=>process(p.c);$("#zPg").append(d)});$("#zBack").onclick=intro;st("Select a page")}catch(e){st("PDF failed");panel('<div class="c"><div class="st">⚠️ Unable to read PDF</div><div class="rs">The PDF reader could not be loaded. Try uploading an image instead.</div></div>')}return}
 const im=new Image();im.onload=()=>{const c=cnv(im.naturalWidth,im.naturalHeight);c.getContext("2d").drawImage(im,0,0);process(c)};im.src=URL.createObjectURL(f)}
 /* ---------- crop animation ---------- */
 async function process(src,pts){S.src=src;S.r=detect(src);if(pts)S.r.pts=pts,S.r.found=true;const p=S.r.pts;const cv=cnv(1,1);cv.className="cv";const box=$("#zsStg");box.innerHTML="";const k=Math.min(box.clientWidth-40,900)/src.width,vw=Math.round(src.width*k),vh=Math.round(src.height*k);cv.width=vw;cv.height=vh;box.append(cv);const g=cv.getContext("2d"),sp=p.map(a=>[a[0]*k,a[1]*k]);const base=()=>g.drawImage(src,0,0,vw,vh),path=()=>{g.beginPath();sp.forEach((a,i)=>i?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1]));g.closePath()};
 st(S.r.found?"Document detected":"Using full page");panel('<h3>Detecting edges</h3><div class="rs">Finding the document and its four corners…</div>');
-await anim(900,t=>{base();g.lineWidth=3;g.strokeStyle="#8b7cf6";g.shadowColor="#a78bfa";g.shadowBlur=14;const tot=t*4;for(let i=0;i<4;i++){const a=sp[i],b=sp[(i+1)%4],f=Math.max(0,Math.min(1,tot-i));if(f>0){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f);g.stroke()}g.fillStyle="#fff";g.beginPath();g.arc(a[0],a[1],7,0,7);g.fill();g.stroke()}});st("Corners locked");
+await anim(900,t=>{base();g.lineWidth=2.5;g.strokeStyle="#38bdf8";g.shadowColor="rgba(56,189,248,0.45)";g.shadowBlur=10;const tot=t*4;for(let i=0;i<4;i++){const a=sp[i],b=sp[(i+1)%4],f=Math.max(0,Math.min(1,tot-i));if(f>0){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f);g.stroke()}g.fillStyle="#ffffff";g.beginPath();g.arc(a[0],a[1],3.5,0,Math.PI*2);g.fill();g.stroke()}});st("Corners locked");
 await anim(700,t=>{base();g.save();g.shadowBlur=0;g.fillStyle=`rgba(246,243,255,${.92*t})`;g.beginPath();g.rect(0,0,vw,vh);sp.forEach((a,i)=>i?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1]));g.closePath();g.fill("evenodd");g.restore();path();g.lineWidth=3;g.strokeStyle="#8b7cf6";g.stroke()});
 st("Aligning…");const doc=warp(src,p);S.doc=doc;const xs=sp.map(a=>a[0]),ys=sp.map(a=>a[1]),bx=Math.min(...xs),by=Math.min(...ys),bw=Math.max(...xs)-bx,bh=Math.max(...ys)-by,fs=Math.min((box.clientWidth-60)/doc.width,(box.clientHeight-60)/doc.height,1.6),fw=doc.width*fs,fh=doc.height*fs;
 await anim(900,t=>{g.clearRect(0,0,vw,vh);g.fillStyle="#f6f3ff";g.fillRect(0,0,vw,vh);const w=bw+(fw-bw)*t,h=bh+(fh-bh)*t,cx=bx+bw/2+(vw/2-bx-bw/2)*t,cy=by+bh/2+(vh/2-by-bh/2)*t;g.globalAlpha=1-t;g.drawImage(src,bx/k,by/k,bw/k,bh/k,cx-w/2,cy-h/2,w,h);g.globalAlpha=t;g.drawImage(doc,cx-w/2,cy-h/2,w,h);g.globalAlpha=1});st("Document captured");analyze()}

@@ -1,0 +1,148 @@
+[
+  {
+    "id": "CRIM-IN-2026-0842",
+    "name": "Vikramaditya Singhania",
+    "aliases": ["Vicky Seth", "Vikram Don", "Rohan Verma"],
+    "dob": "14/06/1984",
+    "gender": "Male",
+    "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='%231e293b'/><circle cx='60' cy='46' r='24' fill='%2394a3b8'/><path d='M24 106c0-22 16-36 36-36s36 14 36 36' fill='%2394a3b8'/><circle cx='52' cy='42' r='3' fill='%230f172a'/><circle cx='68' cy='42' r='3' fill='%230f172a'/><path d='M50 56q10 6 20 0' stroke='%230f172a' stroke-width='2' fill='none'/><rect x='10' y='92' width='100' height='20' rx='4' fill='%23ef4444' opacity='0.9'/><text x='60' y='106' font-size='10' font-family='monospace' font-weight='bold' fill='%23fff' text-anchor='middle'>WANTED</text></svg>",
+    "is_suspect": true,
+    "status": "Proclaimed Offender / Wanted",
+    "risk_level": "CRITICAL",
+    "what_he_did": "Masterminded interstate synthetic identity theft syndicate. Forged over 450 government Aadhaar, PAN, and Voter ID credentials to siphon ₹42.8 Crore across fraudulent corporate shell accounts. Orchestrated high-frequency SIM-swap banking attacks and illicit international Hawala transfers.",
+    "ongoing_cases": [
+      {
+        "case_number": "CC/8421/2024",
+        "fir_number": "FIR-412/2024",
+        "police_station": "Cyber Crime Police Station, Bandra Kurla Complex (BKC), Mumbai",
+        "court": "Chief Metropolitan Magistrate Court, Esplanade, Mumbai",
+        "charges": "Cheating by personation using computer resource, Identity theft, Forgery of valuable security, Criminal conspiracy",
+        "sections": "BNS Sec 318(4), Sec 319(2), Sec 336(3), Sec 340(2); Information Technology Act Sec 66C, Sec 66D; PMLA Sec 3 & 4",
+        "filing_date": "18/01/2024",
+        "next_hearing": "12/11/2026",
+        "current_stage": "Non-Bailable Warrant (NBW) Issued / Red Corner Notice Requested"
+      },
+      {
+        "case_number": "SPL/210/2025",
+        "fir_number": "RC-04/2025/CBI/BS&FC",
+        "police_station": "CBI Banking Securities & Fraud Cell, New Delhi",
+        "court": "Special CBI Court, Rouse Avenue, New Delhi",
+        "charges": "Conspiracy to defraud public sector consortium banks using cloned identity credentials",
+        "sections": "IPC Sec 120B, Sec 420, Sec 467, Sec 468, Sec 471; Prevention of Corruption Act Sec 13(2)",
+        "filing_date": "04/04/2025",
+        "next_hearing": "28/10/2026",
+        "current_stage": "Charge-sheet filed, trial in absentia"
+      }
+    ],
+    "last_seen_location": "Dubai, UAE / Kathmandu, Nepal transit corridor",
+    "biometric_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "id": "CRIM-IN-2025-0319",
+    "name": "Rashid Khan Pathan",
+    "aliases": ["Rashid Bhai", "RK"],
+    "dob": "22/11/1979",
+    "gender": "Male",
+    "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='%231e293b'/><circle cx='60' cy='46' r='24' fill='%23cbd5e1'/><path d='M24 106c0-22 16-36 36-36s36 14 36 36' fill='%23cbd5e1'/><circle cx='52' cy='42' r='3' fill='%230f172a'/><circle cx='68' cy='42' r='3' fill='%230f172a'/><path d='M48 54q12 4 24 0' stroke='%230f172a' stroke-width='2' fill='none'/><rect x='10' y='92' width='100' height='20' rx='4' fill='%23f97316' opacity='0.9'/><text x='60' y='106' font-size='10' font-family='monospace' font-weight='bold' fill='%23fff' text-anchor='middle'>UNDER TRIAL</text></svg>",
+    "is_suspect": true,
+    "status": "Under Trial",
+    "risk_level": "HIGH",
+    "what_he_did": "Accused of running illicit document alteration workshop in Surat and Ahmedabad. Tampered with birth certificates, voter identity cards, and school leaving certificates to facilitate illegal immigration and fraudulent land registry deeds valued at ₹18.5 Crore.",
+    "ongoing_cases": [
+      {
+        "case_number": "SESS/1042/2023",
+        "fir_number": "CR-I/189/2023",
+        "police_station": "Crime Branch CID, Ahmedabad City",
+        "court": "City Civil and Sessions Court, Bhadra, Ahmedabad",
+        "charges": "Fabricating false evidence, Using as genuine a forged document, Extortion, Criminal intimidation",
+        "sections": "BNS Sec 227, Sec 338, Sec 308(2); IPC Sec 465, Sec 468, Sec 471, Sec 506",
+        "filing_date": "14/09/2023",
+        "next_hearing": "05/11/2026",
+        "current_stage": "Prosecution evidence recording / Forensic document cross-examination"
+      }
+    ],
+    "last_seen_location": "Sabarmati Central Jail custody, Ahmedabad, Gujarat",
+    "biometric_hash": "9f83c613cabb71226db813b5ca045438d326f3b4e4d451873f7e15450f66d25f"
+  },
+  {
+    "id": "CRIM-IN-2026-1104",
+    "name": "Pooja Arvind Kulkarni",
+    "aliases": ["Pooja Shah", "Ananya Deshmukh"],
+    "dob": "03/05/1991",
+    "gender": "Female",
+    "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='%231e293b'/><circle cx='60' cy='46' r='24' fill='%23f8fafc'/><path d='M24 106c0-22 16-36 36-36s36 14 36 36' fill='%23f8fafc'/><circle cx='52' cy='42' r='3' fill='%230f172a'/><circle cx='68' cy='42' r='3' fill='%230f172a'/><path d='M52 56q8 4 16 0' stroke='%230f172a' stroke-width='2' fill='none'/><rect x='10' y='92' width='100' height='20' rx='4' fill='%23ef4444' opacity='0.9'/><text x='60' y='106' font-size='10' font-family='monospace' font-weight='bold' fill='%23fff' text-anchor='middle'>SUSPECT</text></svg>",
+    "is_suspect": true,
+    "status": "Suspect / Absconding",
+    "risk_level": "CRITICAL",
+    "what_he_did": "Chief architect of fake KYC onboarding network targeting cryptocurrency exchanges and fintech loan platforms. Created 1,200+ digitally morphed Voter IDs and PAN cards with AI face swaps to withdraw unauthorized retail loans totaling ₹9.2 Crore.",
+    "ongoing_cases": [
+      {
+        "case_number": "ST/552/2025",
+        "fir_number": "FIR-88/2025",
+        "police_station": "Cyber Police Station, Shivajinagar, Pune",
+        "court": "District & Sessions Court, Shivajinagar, Pune",
+        "charges": "Cheating, Dishonest inducement of property, Identity theft, Tampering with computer source documents",
+        "sections": "BNS Sec 318(4), Sec 336(3); IT Act Sec 65, Sec 66C, Sec 66D",
+        "filing_date": "21/02/2025",
+        "next_hearing": "19/11/2026",
+        "current_stage": "Lookout Circular (LOC) issued at all international airports"
+      }
+    ],
+    "last_seen_location": "Goa / Bengaluru transit, India",
+    "biometric_hash": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+  },
+  {
+    "id": "CRIM-IN-2024-0552",
+    "name": "Harpreet Singh Sodhi",
+    "aliases": ["Happy Sodhi", "Harry Gill"],
+    "dob": "19/08/1988",
+    "gender": "Male",
+    "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='%231e293b'/><circle cx='60' cy='46' r='24' fill='%23e2e8f0'/><path d='M24 106c0-22 16-36 36-36s36 14 36 36' fill='%23e2e8f0'/><circle cx='52' cy='42' r='3' fill='%230f172a'/><circle cx='68' cy='42' r='3' fill='%230f172a'/><path d='M50 55q10 4 20 0' stroke='%230f172a' stroke-width='2' fill='none'/><rect x='10' y='92' width='100' height='20' rx='4' fill='%2310b981' opacity='0.9'/><text x='60' y='106' font-size='10' font-family='monospace' font-weight='bold' fill='%23fff' text-anchor='middle'>CONVICTED</text></svg>",
+    "is_suspect": false,
+    "status": "Convicted",
+    "risk_level": "HIGH",
+    "what_he_did": "Convicted in fraudulent passport procurement scam in Jalandhar and Chandigarh. Utilized counterfeit police verification certificates and tampered matriculation records to obtain Indian diplomatic and regular passports for human smuggling network.",
+    "ongoing_cases": [
+      {
+        "case_number": "CRA/402/2024",
+        "fir_number": "FIR-220/2021",
+        "police_station": "Regional Passport Office Police Post, Sector 34, Chandigarh",
+        "court": "Punjab and Haryana High Court, Chandigarh",
+        "charges": "Offences under Passports Act, Forgery for purpose of cheating, Criminal conspiracy",
+        "sections": "Passports Act 1967 Sec 12(1)(b); IPC Sec 420, Sec 468, Sec 471, Sec 120B",
+        "filing_date": "10/11/2021",
+        "next_hearing": "15/12/2026",
+        "current_stage": "Convicted (7 Years Rigorous Imprisonment) / Criminal Appeal pending"
+      }
+    ],
+    "last_seen_location": "Model Central Jail Burail, Chandigarh",
+    "biometric_hash": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8"
+  },
+  {
+    "id": "CRIM-IN-2026-1402",
+    "name": "Debashish Roy Chowdhury",
+    "aliases": ["Debu Da", "D. R. Chowdhury"],
+    "dob": "29/10/1982",
+    "gender": "Male",
+    "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='%231e293b'/><circle cx='60' cy='46' r='24' fill='%23cbd5e1'/><path d='M24 106c0-22 16-36 36-36s36 14 36 36' fill='%23cbd5e1'/><circle cx='52' cy='42' r='3' fill='%230f172a'/><circle cx='68' cy='42' r='3' fill='%230f172a'/><path d='M48 56q12 2 24 0' stroke='%230f172a' stroke-width='2' fill='none'/><rect x='10' y='92' width='100' height='20' rx='4' fill='%23ef4444' opacity='0.9'/><text x='60' y='106' font-size='10' font-family='monospace' font-weight='bold' fill='%23fff' text-anchor='middle'>SUSPECT</text></svg>",
+    "is_suspect": true,
+    "status": "Suspect / Under Investigation",
+    "risk_level": "MEDIUM",
+    "what_he_did": "Suspect in regional Electoral Roll manipulation and forged EPIC voter card ring across North 24 Parganas and Kolkata. Created parallel voter registration slips to facilitate fake municipal contract tenders.",
+    "ongoing_cases": [
+      {
+        "case_number": "GR/3190/2025",
+        "fir_number": "FIR-105/2025",
+        "police_station": "Bowbazar Police Station, Kolkata Police",
+        "court": "Chief Metropolitan Magistrate Court, Bankshall Court, Kolkata",
+        "charges": "Representation of the People Act violations, Forgery of electronic records, Cheating",
+        "sections": "RP Act 1950 Sec 31; BNS Sec 318(2), Sec 336(2); IT Act Sec 66",
+        "filing_date": "14/07/2025",
+        "next_hearing": "03/12/2026",
+        "current_stage": "Bail subject to weekly biometric reporting; Forensic analysis ongoing"
+      }
+    ],
+    "last_seen_location": "Salt Lake Sector V, Kolkata, West Bengal",
+    "biometric_hash": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+  }
+]
