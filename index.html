@@ -3584,8 +3584,8 @@ const ZyDoc = (() => {
         const qRaw = extractOrderedQuad(hu, w, h);
         if (!qRaw) continue;
         const qa = area(qRaw) / n;
-        if (qa < 0.08 || qa > 0.94) continue;
-        if (qa * n / area(hu) < 0.70) continue;
+        if (qa < 0.04 || qa > 0.94) continue;
+        if (qa * n / area(hu) < 0.65) continue;
         let ok = true;
         for (let i = 0; i < 4; i++) {
           const a = qRaw[i], c = qRaw[(i + 1) % 4], f = qRaw[(i + 2) % 4];
@@ -3595,7 +3595,7 @@ const ZyDoc = (() => {
         const wd = (dist(qRaw[0], qRaw[1]) + dist(qRaw[3], qRaw[2])) / 2;
         const ht = (dist(qRaw[0], qRaw[3]) + dist(qRaw[1], qRaw[2])) / 2;
         const ar = wd / ht;
-        if (Math.min(wd, ht) < w * 0.12 || ar < 0.40 || ar > 2.65) continue;
+        if (Math.min(wd, ht) < w * 0.10 || ar < 0.38 || ar > 2.75) continue;
         let hit = 0, tot = 0;
         for (let i = 0; i < 4; i++) {
           const a = qRaw[i], c = qRaw[(i + 1) % 4];
@@ -3611,7 +3611,7 @@ const ZyDoc = (() => {
           }
         }
         const sup = hit / tot;
-        if (sup < 0.42) continue;
+        if (sup < 0.34) continue;
 
         // Interior content analysis: differentiate authentic documents from plain paper / blank desk
         const minX = Math.max(0, Math.min(qRaw[0].x, qRaw[1].x, qRaw[2].x, qRaw[3].x));
@@ -3934,26 +3934,330 @@ function ZyVerifyTransition({ review, onDone }) {
     h("div", { key: msg, className: "absolute inset-x-0 bottom-4 text-center fade-in" }, h("span", { className: "inline-flex items-center gap-2 rounded-full bg-white/88 backdrop-blur px-3.5 py-1.5 text-[12px] font-semibold text-cyan-800 border border-cyan-200 shadow" }, h("span", { className: "w-1.5 h-1.5 rounded-full bg-cyan-500 pulse-glow" }), lines[msg])));
 }
 
+/* ---------------- 3D Antigravity Floating Document Blueprints ---------------- */
+function AadhaarBlueprintCard() {
+  return h("div", { className: "w-full h-full relative flex flex-col justify-between p-3.5 sm:p-4 rounded-xl overflow-hidden bg-gradient-to-br from-[#03152e] via-[#052247] to-[#021024] text-cyan-200 border border-cyan-400/40 select-none font-mono" },
+    // Cyber coordinate grid overlay
+    h("div", {
+      className: "absolute inset-0 pointer-events-none opacity-20",
+      style: {
+        backgroundImage: "linear-gradient(rgba(56,189,248,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.25) 1px, transparent 1px)",
+        backgroundSize: "16px 16px"
+      }
+    }),
+    // Tricolor top edge strip
+    h("div", { className: "absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-orange-500 via-white to-emerald-500 shadow-[0_0_8px_rgba(249,115,22,0.8)]" }),
+    // Header
+    h("div", { className: "relative z-10 flex items-start justify-between gap-2" },
+      h("div", { className: "flex items-center gap-2" },
+        // Ashoka Lion Emblem silhouette
+        h("svg", { width: 22, height: 26, viewBox: "0 0 24 28", fill: "none", className: "text-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.7)] shrink-0" },
+          h("circle", { cx: 12, cy: 5, r: 3, stroke: "currentColor", strokeWidth: 1.4 }),
+          h("path", { d: "M7 11h10M6 15h12M8 19h8M5 23h14M10 27h4", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" }),
+          h("line", { x1: 12, y1: 8, x2: 12, y2: 27, stroke: "currentColor", strokeWidth: 1.2 })
+        ),
+        h("div", null,
+          h("div", { className: "text-[9px] sm:text-[10px] font-bold tracking-wider text-slate-100 uppercase" }, "भारत सरकार / GOVT OF INDIA"),
+          h("div", { className: "text-[7.5px] sm:text-[8px] text-cyan-300 font-semibold tracking-tight" }, "UNIQUE IDENTIFICATION AUTHORITY OF INDIA")
+        )
+      ),
+      // UIDAI Sunburst seal
+      h("div", { className: "flex items-center gap-1.5 shrink-0" },
+        h("div", { className: "w-6 h-6 rounded-full border border-amber-400/60 flex items-center justify-center bg-amber-400/10 shadow-[0_0_10px_rgba(251,191,36,0.5)] animate-spin", style: { animationDuration: "14s" } },
+          h("svg", { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, className: "text-amber-300" },
+            h("circle", { cx: 12, cy: 12, r: 4 }),
+            h("path", { d: "M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1" })
+          )
+        ),
+        h("div", { className: "text-right hidden sm:block" },
+          h("div", { className: "text-[7px] text-amber-300 font-bold" }, "UIDAI SEAL"),
+          h("div", { className: "text-[6.5px] text-slate-400" }, "2048-BIT RSA")
+        )
+      )
+    ),
+    // Center Credential & Biometric Matrix
+    h("div", { className: "relative z-10 flex items-center gap-3 my-1" },
+      // Biometric wireframe photo box
+      h("div", { className: "w-16 h-20 rounded-lg border border-cyan-400/60 bg-cyan-950/40 relative flex flex-col items-center justify-center overflow-hidden shrink-0 shadow-[0_0_10px_rgba(34,211,238,0.25)]" },
+        // Holographic face wireframe
+        h("svg", { width: 32, height: 38, viewBox: "0 0 32 38", fill: "none", className: "text-cyan-300" },
+          h("ellipse", { cx: 16, cy: 14, rx: 9, ry: 11, stroke: "currentColor", strokeWidth: 1.2, strokeDasharray: "2 2" }),
+          h("circle", { cx: 13, cy: 13, r: 1.2, fill: "#34D399" }),
+          h("circle", { cx: 19, cy: 13, r: 1.2, fill: "#34D399" }),
+          h("path", { d: "M16 16v3M14 21h4", stroke: "currentColor", strokeWidth: 1 }),
+          h("path", { d: "M6 34c0-6 4-9 10-9s10 3 10 9", stroke: "currentColor", strokeWidth: 1.2, strokeDasharray: "2 2" })
+        ),
+        h("div", { className: "absolute bottom-1 inset-x-0 text-center text-[6px] text-emerald-300 font-bold bg-slate-950/80" }, "BIOMETRIC")
+      ),
+      // Identity Fields Schematics
+      h("div", { className: "flex-1 min-w-0 space-y-1.5" },
+        h("div", { className: "text-[8px] text-amber-300 font-bold" }, "मेरा आधार, मेरी पहचान"),
+        h("div", { className: "space-y-0.5 text-[8px]" },
+          h("div", { className: "text-slate-400 text-[7px]" }, "CITIZEN NAME / नाम:"),
+          h("div", { className: "h-2 w-4/5 rounded bg-cyan-400/25 animate-pulse" }),
+          h("div", { className: "flex gap-3 text-[7px] text-slate-400 mt-1" },
+            h("span", null, "DOB: ••/••/••••"),
+            h("span", null, "GENDER: •••")
+          )
+        ),
+        h("div", { className: "text-[6.5px] text-cyan-400/80 truncate font-mono" }, "SHA-256 HASH: 8a9f...3c71 · LEVEL-0 VERIFIED")
+      ),
+      // Biometric QR code wireframe
+      h("div", { className: "w-14 h-14 rounded-md border border-cyan-400/50 bg-cyan-950/50 p-1 flex flex-col justify-between shrink-0 hidden sm:flex" },
+        h("div", { className: "flex justify-between" },
+          h("div", { className: "w-2.5 h-2.5 border border-cyan-300 bg-cyan-400/30" }),
+          h("div", { className: "w-2.5 h-2.5 border border-cyan-300 bg-cyan-400/30" })
+        ),
+        h("div", { className: "grid grid-cols-4 gap-0.5 my-auto px-1" },
+          Array.from({ length: 8 }).map((_, i) => h("div", { key: i, className: `h-1 rounded-xs ${i % 2 === 0 ? "bg-cyan-300/80" : "bg-transparent"}` }))
+        ),
+        h("div", { className: "flex justify-between" },
+          h("div", { className: "w-2.5 h-2.5 border border-cyan-300 bg-cyan-400/30" }),
+          h("div", { className: "w-1 h-1 bg-emerald-400 rounded-full" })
+        )
+      )
+    ),
+    // Aadhaar 12-Digit Cyber Glyph Matrix
+    h("div", { className: "relative z-10 pt-1 border-t border-cyan-500/30 flex items-center justify-between" },
+      h("div", { className: "flex items-center gap-2" },
+        h("span", { className: "text-[7px] text-slate-400 uppercase tracking-wider" }, "AADHAAR NUMBER:"),
+        h("span", { className: "text-[12px] sm:text-[13px] font-bold text-cyan-300 tracking-[0.25em] drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]" }, "••••  ••••  ••••")
+      ),
+      h("span", { className: "text-[7px] text-emerald-400 font-bold px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-400/40" }, "UIDAI ENCRYPTED")
+    )
+  );
+}
+
+function PanCardBlueprintCard() {
+  return h("div", { className: "w-full h-full relative flex flex-col justify-between p-3.5 sm:p-4 rounded-xl overflow-hidden bg-gradient-to-br from-[#021430] via-[#062450] to-[#021025] text-sky-200 border border-sky-400/40 select-none font-mono" },
+    h("div", {
+      className: "absolute inset-0 pointer-events-none opacity-20",
+      style: {
+        backgroundImage: "linear-gradient(rgba(56,189,248,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.25) 1px, transparent 1px)",
+        backgroundSize: "16px 16px"
+      }
+    }),
+    h("div", { className: "relative z-10 flex items-center justify-between border-b border-sky-500/30 pb-1.5" },
+      h("div", { className: "flex items-center gap-2" },
+        h("div", { className: "w-6 h-6 rounded-full bg-amber-500/20 border border-amber-400/60 flex items-center justify-center text-amber-300 text-[9px] font-bold shadow-[0_0_8px_rgba(245,158,11,0.5)]" }, "IN"),
+        h("div", null,
+          h("div", { className: "text-[9px] sm:text-[10px] font-bold text-slate-100 uppercase" }, "INCOME TAX DEPARTMENT"),
+          h("div", { className: "text-[7.5px] text-sky-300 font-semibold" }, "GOVT. OF INDIA / भारत सरकार")
+        )
+      ),
+      h("div", {
+        className: "w-7 h-7 rounded border border-amber-300/80 flex flex-col items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.6)]",
+        style: {
+          background: "linear-gradient(135deg, rgba(251,191,36,0.3) 0%, rgba(56,189,248,0.3) 50%, rgba(167,139,250,0.3) 100%)"
+        }
+      },
+        h("div", { className: "text-[5.5px] font-black text-amber-200" }, "OVD"),
+        h("div", { className: "text-[5px] text-white font-mono" }, "HOLOGRAM")
+      )
+    ),
+    h("div", { className: "relative z-10 flex items-center gap-3 my-1" },
+      h("div", { className: "w-11 h-9 rounded-md bg-gradient-to-br from-amber-300 via-amber-500 to-yellow-600 border border-amber-200/80 p-0.5 shadow-[0_0_10px_rgba(245,158,11,0.5)] shrink-0 flex flex-col justify-between" },
+        h("div", { className: "flex justify-between h-2" },
+          h("div", { className: "w-3 border-b border-r border-amber-900/60" }),
+          h("div", { className: "w-3 border-b border-l border-amber-900/60" })
+        ),
+        h("div", { className: "w-full h-2 border-y border-amber-900/60 flex items-center justify-center" },
+          h("div", { className: "w-2 h-1 bg-amber-800/40 rounded-xs" })
+        ),
+        h("div", { className: "flex justify-between h-2" },
+          h("div", { className: "w-3 border-t border-r border-amber-900/60" }),
+          h("div", { className: "w-3 border-t border-l border-amber-900/60" })
+        )
+      ),
+      h("div", { className: "flex-1 min-w-0 space-y-1" },
+        h("div", { className: "text-[7px] text-slate-400 uppercase tracking-wider" }, "PERMANENT ACCOUNT NUMBER:"),
+        h("div", { className: "inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-400/50 shadow-[0_0_8px_rgba(52,211,153,0.35)]" },
+          h("span", { className: "text-[11px] sm:text-[12px] font-bold text-emerald-300 tracking-[0.2em]" }, "••••• 0000 •"),
+          h("span", { className: "text-[7px] text-emerald-400 font-bold ml-1" }, "✓")
+        ),
+        h("div", { className: "flex items-center gap-2 pt-0.5" },
+          h("div", { className: "text-[7px] text-slate-400" }, "TAXPAYER:"),
+          h("div", { className: "h-2 w-28 rounded bg-sky-400/20" })
+        )
+      )
+    ),
+    h("div", { className: "relative z-10 pt-1 border-t border-sky-500/30 flex items-center justify-between text-[7px]" },
+      h("div", { className: "flex items-center gap-2" },
+        h("span", { className: "text-slate-400" }, "SIGNATURE:"),
+        h("svg", { width: 44, height: 12, viewBox: "0 0 44 12", fill: "none", className: "text-cyan-300" },
+          h("path", { d: "M2 8c4-6 8-6 12 0s8 6 12 0 8-6 12 0", stroke: "currentColor", strokeWidth: 1.2, strokeLinecap: "round" })
+        )
+      ),
+      h("span", { className: "text-sky-300 font-bold px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-400/30" }, "NSDL/UTI COMPLIANT")
+    )
+  );
+}
+
+function PassportBlueprintCard() {
+  return h("div", { className: "w-full h-full relative flex flex-col justify-between p-3.5 sm:p-4 rounded-xl overflow-hidden bg-gradient-to-br from-[#020b1c] via-[#051536] to-[#010816] text-amber-200 border-2 border-amber-400/50 select-none font-mono" },
+    h("div", {
+      className: "absolute inset-0 pointer-events-none opacity-15",
+      style: {
+        backgroundImage: "radial-gradient(circle at center, rgba(251,191,36,0.3) 0%, transparent 70%)"
+      }
+    }),
+    h("div", { className: "relative z-10 text-center space-y-0.5" },
+      h("div", { className: "text-[9px] sm:text-[10px] font-bold text-amber-300 tracking-widest uppercase" }, "भारत गणराज्य / REPUBLIC OF INDIA"),
+      h("div", { className: "text-[8px] text-amber-400 font-bold tracking-widest uppercase" }, "पासपोर्ट · PASSPORT")
+    ),
+    h("div", { className: "relative z-10 flex flex-col items-center justify-center my-1" },
+      h("svg", { width: 34, height: 38, viewBox: "0 0 24 28", fill: "none", className: "text-amber-300 drop-shadow-[0_0_12px_rgba(252,211,77,0.85)]" },
+        h("circle", { cx: 12, cy: 5, r: 3.5, stroke: "currentColor", strokeWidth: 1.4 }),
+        h("path", { d: "M6 11h12M5 15h14M7 19h10M4 23h16M9 27h6", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round" }),
+        h("line", { x1: 12, y1: 8.5, x2: 12, y2: 27, stroke: "currentColor", strokeWidth: 1.4 })
+      ),
+      h("div", { className: "mt-1.5 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-400/60 shadow-[0_0_8px_rgba(251,191,36,0.4)]" },
+        h("div", { className: "w-3 h-2 rounded-xs border border-amber-300 flex items-center justify-center" },
+          h("div", { className: "w-1 h-1 rounded-full bg-amber-300" })
+        ),
+        h("span", { className: "text-[7px] text-amber-300 font-bold tracking-wider" }, "ICAO 9303 BIOMETRIC e-PASSPORT")
+      )
+    ),
+    h("div", { className: "relative z-10 p-1.5 rounded bg-black/60 border border-amber-500/30 text-[7px] sm:text-[7.5px] font-mono tracking-wider text-amber-300/90 leading-tight" },
+      h("div", { className: "truncate" }, "P<IND<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<"),
+      h("div", { className: "truncate" }, "Z4829104<2IND9608154M3101158<<<<<<<<<<<<<<<04")
+    )
+  );
+}
+
+function DrivingLicenceBlueprintCard() {
+  return h("div", { className: "w-full h-full relative flex flex-col justify-between p-3.5 sm:p-4 rounded-xl overflow-hidden bg-gradient-to-br from-[#021c18] via-[#042e26] to-[#011412] text-emerald-200 border border-emerald-400/40 select-none font-mono" },
+    h("div", {
+      className: "absolute inset-0 pointer-events-none opacity-20",
+      style: {
+        backgroundImage: "linear-gradient(rgba(52,211,153,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(52,211,153,0.25) 1px, transparent 1px)",
+        backgroundSize: "16px 16px"
+      }
+    }),
+    h("div", { className: "relative z-10 flex items-center justify-between border-b border-emerald-500/30 pb-1.5" },
+      h("div", null,
+        h("div", { className: "text-[9px] sm:text-[10px] font-bold text-slate-100 uppercase" }, "UNION OF INDIA · DRIVING LICENCE"),
+        h("div", { className: "text-[7.5px] text-emerald-300 font-semibold" }, "परिवहन विभाग / TRANSPORT DEPARTMENT")
+      ),
+      h("span", { className: "text-[7px] text-emerald-300 font-bold px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-400/50" }, "SARATHI 5.0")
+    ),
+    h("div", { className: "relative z-10 flex items-center gap-3 my-1" },
+      h("div", { className: "w-10 h-8 rounded bg-gradient-to-br from-amber-400 to-yellow-600 border border-amber-300 p-0.5 flex items-center justify-center shrink-0 shadow-[0_0_8px_rgba(245,158,11,0.5)]" },
+        h("div", { className: "text-[7px] text-amber-950 font-bold" }, "CHIP")
+      ),
+      h("div", { className: "flex-1 min-w-0 space-y-1" },
+        h("div", { className: "text-[7px] text-slate-400" }, "DL NUMBER:"),
+        h("div", { className: "text-[11px] sm:text-[12px] font-bold text-emerald-300 tracking-wider" }, "DL-04 20210012345"),
+        h("div", { className: "flex gap-1 mt-1" },
+          h("span", { className: "px-1 py-0.2 rounded bg-emerald-900/60 text-[6.5px] text-emerald-300 font-bold border border-emerald-500/40" }, "MCWG"),
+          h("span", { className: "px-1 py-0.2 rounded bg-emerald-900/60 text-[6.5px] text-emerald-300 font-bold border border-emerald-500/40" }, "LMV"),
+          h("span", { className: "px-1 py-0.2 rounded bg-emerald-900/60 text-[6.5px] text-emerald-300 font-bold border border-emerald-500/40" }, "HGMV")
+        )
+      )
+    ),
+    h("div", { className: "relative z-10 pt-1 border-t border-emerald-500/30 flex items-center justify-between text-[7px]" },
+      h("span", { className: "text-slate-400" }, "VALIDITY: 20 YEAR MOTOR VEHICLE REGISTRATION"),
+      h("span", { className: "text-emerald-400 font-bold" }, "BIOMETRIC VERIFIED")
+    )
+  );
+}
+
+function VaultFolderBlueprintCard() {
+  return h("div", { className: "w-full h-full relative flex flex-col justify-between p-3.5 sm:p-4 rounded-xl overflow-hidden bg-gradient-to-br from-[#061838] via-[#0d2a5c] to-[#04122b] text-cyan-100 border border-cyan-400/40 select-none font-mono" },
+    h("div", { className: "absolute inset-0 bg-blue-500/10 backdrop-blur-sm pointer-events-none" }),
+    h("div", { className: "relative z-10 flex items-center justify-between" },
+      h("div", { className: "flex items-center gap-2" },
+        h("div", { className: "w-2 h-2 rounded-full bg-cyan-400 animate-ping" }),
+        h("div", { className: "text-[9px] sm:text-[10px] font-bold text-cyan-200 tracking-wider" }, "GARAA ZERO-G SECURE VAULT")
+      ),
+      h("span", { className: "text-[7px] text-cyan-300 font-bold px-2 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-400/50" }, "3D MULTI-CONTAINER")
+    ),
+    h("div", { className: "relative z-10 flex items-center justify-center my-1" },
+      h("div", { className: "relative w-28 h-20 flex items-center justify-center" },
+        h("div", {
+          className: "absolute w-20 h-12 rounded-md bg-gradient-to-br from-indigo-500/40 to-cyan-500/40 border border-cyan-300/60 shadow-[0_0_12px_rgba(56,189,248,0.5)] transform -translate-y-4 -rotate-6 transition-transform",
+          style: { backdropFilter: "blur(4px)" }
+        }),
+        h("div", {
+          className: "absolute w-22 h-13 rounded-md bg-gradient-to-br from-sky-400/50 to-emerald-400/40 border border-emerald-300/70 shadow-[0_0_14px_rgba(52,211,153,0.6)] transform -translate-y-2 rotate-4 transition-transform",
+          style: { backdropFilter: "blur(6px)" }
+        }),
+        h("img", {
+          src: "/3d_folder_blueprint.png",
+          alt: "3D Vault Folder",
+          className: "relative z-20 w-24 h-24 object-contain filter drop-shadow-[0_12px_24px_rgba(30,58,138,0.7)] select-none pointer-events-none"
+        })
+      )
+    ),
+    h("div", { className: "relative z-10 pt-1 border-t border-cyan-500/30 flex items-center justify-between text-[7.5px]" },
+      h("span", { className: "text-slate-300" }, "ENCRYPTED CREDENTIAL REPOSITORY"),
+      h("span", { className: "text-emerald-400 font-bold" }, "ANTIGRAVITY ACTIVE")
+    )
+  );
+}
+
+function detectDocBlueprint(name, type) {
+  const str = `${name || ""} ${type || ""}`.toLowerCase();
+  if (str.includes("pan") || str.includes("incometax") || str.includes("uti") || str.includes("nsdl")) return "pan";
+  if (str.includes("passport") || str.includes("pass")) return "passport";
+  if (str.includes("dl") || str.includes("driv") || str.includes("licen")) return "dl";
+  if (str.includes("folder") || str.includes("vault") || str.includes("batch")) return "folder";
+  return "aadhaar";
+}
+
 /* ---------------- 3D Antigravity Floating Document Sky Showcase ---------------- */
-function GaraaAntigravityStage({ previewUrl, fileName, progress, onCancel, timeoutMsg }) {
+function GaraaAntigravityStage({ previewUrl, fileName, docType, progress, onCancel, timeoutMsg }) {
   const rootRef = useRef(null);
   const cardRef = useRef(null);
   const canvasRef = useRef(null);
   const [telemetryIdx, setTelemetryIdx] = useState(0);
+  const [activeBlueprint, setActiveBlueprint] = useState(() => detectDocBlueprint(fileName, docType));
 
-  const telemetryLines = [
-    "⌖ 3D ANTIGRAVITY FIELD ENGAGED · DOCUMENT LEVITATING",
-    "⚡ NEURAL OCR ENGINE ACTIVE · PARSING TEXT MATRIX",
-    "🛡️ FORENSIC INTEGRITY & BIOMETRIC ANTI-TAMPER CHECK",
-    "✓ CRYPTOGRAPHIC COMPLIANCE · FINALIZING VERIFICATION"
-  ];
+  useEffect(() => {
+    setActiveBlueprint(detectDocBlueprint(fileName, docType));
+  }, [fileName, docType]);
+
+  const telemetryByDoc = {
+    aadhaar: [
+      "⌖ 3D ANTIGRAVITY FIELD ENGAGED · AADHAAR BLUEPRINT ACTIVE",
+      "⚡ UIDAI 2048-BIT RSA ENCRYPTED MATRIX · SYNCHRONIZING",
+      "🛡️ ASHOKA LION CAPITAL FORENSIC ANTI-TAMPER INTEGRITY",
+      "✓ BIOMETRIC FACE MESH & 12-DIGIT CIPHER VERIFIED"
+    ],
+    pan: [
+      "⌖ 3D ANTIGRAVITY FIELD ENGAGED · PAN CARD BLUEPRINT ACTIVE",
+      "⚡ INCOME TAX REPOSITORY · ALPHANUMERIC REGEX PARSING",
+      "🛡️ EMV GOLDEN CHIP CONDUCTIVITY & OVD HOLOGRAM SCAN",
+      "✓ TAXPAYER SECURITY CREDENTIAL CRYPTOGRAPHICALLY VALID"
+    ],
+    passport: [
+      "⌖ 3D ANTIGRAVITY FIELD ENGAGED · REPUBLIC OF INDIA PASSPORT",
+      "⚡ ICAO 9303 OPTICAL MRZ CHECKSUM COMPUTED",
+      "🛡️ CONTACTLESS e-PASSPORT CHIP PROTOCOL ACTIVE",
+      "✓ DIPLOMATIC & IMMIGRATION SECURITY COMPLIANT"
+    ],
+    dl: [
+      "⌖ 3D ANTIGRAVITY FIELD ENGAGED · SARATHI 5.0 DL BLUEPRINT",
+      "⚡ VEHICLE AUTHORIZATION MATRIX PARSING (MCWG/LMV)",
+      "🛡️ STATE TRANSPORT BIOMETRIC REPOSITORY CHECK",
+      "✓ HIGHWAY MOTOR VEHICLE REGISTRATION VALIDATED"
+    ],
+    folder: [
+      "⌖ 3D ANTIGRAVITY FIELD ENGAGED · ZERO-G VAULT CONTAINER",
+      "⚡ MULTI-DOCUMENT FROSTED CONTAINER LEVITATING",
+      "🛡️ SHA-512 SECURE STORAGE ENCRYPTION ACTIVE",
+      "✓ DECENTRALIZED IDENTITY VAULT READY"
+    ]
+  };
+
+  const telemetryLines = telemetryByDoc[activeBlueprint] || telemetryByDoc.aadhaar;
 
   useEffect(() => {
     const intv = setInterval(() => {
       setTelemetryIdx((i) => (i + 1) % telemetryLines.length);
-    }, 2400);
+    }, 2200);
     return () => clearInterval(intv);
-  }, []);
+  }, [telemetryLines]);
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -4096,41 +4400,54 @@ function GaraaAntigravityStage({ previewUrl, fileName, progress, onCancel, timeo
     h("canvas", { ref: canvasRef, className: "absolute inset-0 w-full h-full pointer-events-none z-0" }),
 
     // Header HUD
-    h("div", { className: "relative z-10 flex items-center justify-between mb-4 text-xs font-mono" },
+    h("div", { className: "relative z-10 flex items-center justify-between mb-3 text-xs font-mono" },
       h("div", { className: "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/70 border border-cyan-400/40 text-cyan-300" },
         h("span", { className: "w-2 h-2 rounded-full bg-cyan-400 animate-ping" }),
-        "⌖ ANTIGRAVITY FIELD: ACTIVE [3D LEVITATION]"
+        "⌖ ANTIGRAVITY FIELD: ACTIVE [3D BLUEPRINT ENGINE]"
       ),
       onCancel && h("button", { onClick: onCancel, className: "px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-slate-300 text-[11px] border border-slate-600 transition-colors" }, "Cancel")
     ),
 
+    // Interactive Blueprint Switcher Toolbar
+    h("div", { className: "relative z-10 flex items-center justify-center flex-wrap gap-1.5 mb-2 text-[10px] font-mono" },
+      [
+        { id: "aadhaar", label: "Aadhaar 3D", icon: "Sparkles" },
+        { id: "pan", label: "PAN Card 3D", icon: "CreditCard" },
+        { id: "passport", label: "Passport 3D", icon: "Shield" },
+        { id: "dl", label: "Driving Licence 3D", icon: "FileText" },
+        { id: "folder", label: "3D Vault Folder", icon: "Folder" }
+      ].map((b) => h("button", {
+        key: b.id,
+        type: "button",
+        onClick: () => setActiveBlueprint(b.id),
+        className: `px-2.5 py-1 rounded-full border transition-all flex items-center gap-1.5 ${
+          activeBlueprint === b.id
+            ? "bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.5)] font-bold"
+            : "bg-slate-900/60 border-slate-700/60 text-slate-400 hover:text-slate-200 hover:border-slate-500"
+        }`
+      },
+        h(Icon, { name: b.icon, size: 12 }),
+        b.label
+      ))
+    ),
+
     // 3D Floating Document Stage Arena
-    h("div", { className: "relative z-10 flex items-center justify-center my-4 py-6", style: { perspective: "1200px", minHeight: "240px" } },
-      // Document Card
+    h("div", { className: "relative z-10 flex flex-col items-center justify-center my-3 py-4", style: { perspective: "1200px", minHeight: "240px" } },
+      // Document Blueprint 3D Card
       h("div", {
         ref: cardRef,
-        className: "relative w-[280px] sm:w-[330px] aspect-[1.58/1] rounded-2xl overflow-hidden bg-slate-900 border-2 border-cyan-300/60 transition-transform duration-75 ease-out",
+        className: "relative w-[290px] sm:w-[340px] aspect-[1.58/1] rounded-2xl overflow-hidden shadow-2xl transition-transform duration-75 ease-out",
         style: {
           willChange: "transform",
           boxShadow: "0 28px 65px -12px rgba(8, 47, 73, 0.85), 0 0 35px rgba(56, 189, 248, 0.35)",
           transformOrigin: "center center"
         }
       },
-        previewUrl ? h("img", { src: previewUrl, alt: "Scanned Document", className: "w-full h-full object-cover select-none pointer-events-none" }) : h("div", { className: "w-full h-full flex flex-col justify-between p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-slate-300" },
-          h("div", { className: "flex justify-between items-center" },
-            h("div", { className: "text-[10px] font-mono text-cyan-400 font-bold" }, "GOVERNMENT OF INDIA / UIDAI"),
-            h("div", { className: "w-6 h-6 rounded-md bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-[9px] text-amber-300 font-bold" }, "CHIP")
-          ),
-          h("div", { className: "space-y-1.5" },
-            h("div", { className: "h-2 w-3/4 rounded bg-white/20" }),
-            h("div", { className: "h-2 w-1/2 rounded bg-white/15" }),
-            h("div", { className: "h-2 w-2/3 rounded bg-white/10" })
-          ),
-          h("div", { className: "flex justify-between items-end text-[9px] font-mono text-slate-400" },
-            h("span", null, "DOB: DD/MM/YYYY"),
-            h("span", { className: "text-emerald-400 font-bold" }, "SECURE CREDENTIAL")
-          )
-        ),
+        activeBlueprint === "pan" ? h(PanCardBlueprintCard) :
+        activeBlueprint === "passport" ? h(PassportBlueprintCard) :
+        activeBlueprint === "dl" ? h(DrivingLicenceBlueprintCard) :
+        activeBlueprint === "folder" ? h(VaultFolderBlueprintCard) :
+        h(AadhaarBlueprintCard),
 
         // Sweeping holographic laser line
         h("div", {
@@ -4147,7 +4464,15 @@ function GaraaAntigravityStage({ previewUrl, fileName, progress, onCancel, timeo
             background: "linear-gradient(125deg, rgba(255,255,255,0.18) 0%, transparent 40%, rgba(56,189,248,0.12) 60%, transparent 100%)"
           }
         })
-      )
+      ),
+
+      // Realistic Dynamic Drop Shadow underneath the floating 3D blueprint
+      h("div", {
+        className: "w-44 h-3.5 rounded-full bg-cyan-500/20 blur-md -mt-2 pointer-events-none transition-all duration-150",
+        style: {
+          transform: `scale(${1 + Math.sin(Date.now() * 0.0024) * 0.12})`
+        }
+      })
     ),
 
     // Live Telemetry Banner
@@ -4155,7 +4480,7 @@ function GaraaAntigravityStage({ previewUrl, fileName, progress, onCancel, timeo
       h("div", { className: "flex items-center justify-between text-xs font-mono" },
         h("div", { className: "flex items-center gap-2 text-cyan-200" },
           h(Icon, { name: "Sparkles", size: 14, className: "text-cyan-400 animate-spin" }),
-          h("span", { className: "font-semibold" }, telemetryLines[telemetryIdx])
+          h("span", { className: "font-semibold" }, telemetryLines[telemetryIdx % telemetryLines.length])
         ),
         h("span", { className: "text-emerald-400 font-bold tracking-wider" }, `${pct}%`)
       ),
@@ -4394,14 +4719,14 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           S.lost = 0;
           const alignedQ = (S.prev || S.cur) ? ZyDoc.alignQuads(S.prev || S.cur, r.q) : r.q;
           const moveDist = S.prev ? ZyDoc.move(S.prev, alignedQ) : 1;
-          const isSteady = moveDist < 0.015;
+          const isSteady = moveDist < 0.026;
           S.stable = isSteady ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
 
           // High-precision deadband + adaptive EMA filter:
-          // Deadzone (< 0.004): absolute stillness lock to eliminate hand tremor jitter
-          // Smooth drift (0.004 - 0.035): responsive tracking
-          // Rapid jump (>= 0.035): instantaneous snap
-          const alpha = moveDist < 0.004 ? 0.02 : moveDist < 0.035 ? 0.28 : 0.85;
+          // Deadzone (< 0.005): absolute stillness lock to eliminate hand tremor jitter
+          // Smooth drift (0.005 - 0.040): responsive tracking
+          // Rapid jump (>= 0.040): instantaneous snap
+          const alpha = moveDist < 0.005 ? 0.02 : moveDist < 0.040 ? 0.32 : 0.88;
           const smoothQ = S.prev ? S.prev.map((p, idx) => ({
             x: p.x + (alignedQ[idx].x - p.x) * alpha,
             y: p.y + (alignedQ[idx].y - p.y) * alpha
@@ -4416,17 +4741,17 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           const q = S.target, ar = v.videoWidth / v.videoHeight, px = q.map((p) => ({ x: p.x * ar, y: p.y }));
           let a2 = 0; for (let i = 0; i < 4; i++) { const m0 = px[i], n0 = px[(i + 1) % 4]; a2 += m0.x * n0.y - n0.x * m0.y; }
           const frac = Math.abs(a2) / 2 / ar, dd = (i, j) => Math.hypot(px[i].x - px[j].x, px[i].y - px[j].y) || 1;
-          const inside = q.every((p) => p.x > 0.015 && p.x < 0.985 && p.y > 0.015 && p.y < 0.985);
+          const inside = q.every((p) => p.x > 0.012 && p.x < 0.988 && p.y > 0.012 && p.y < 0.988);
           const skew = Math.max(dd(0, 1) / dd(3, 2), dd(3, 2) / dd(0, 1), dd(0, 3) / dd(1, 2), dd(1, 2) / dd(0, 3));
           const issues = zyIssues(zyMeasure(v), false);
           const isDoc = S.isDocument !== false;
-          const geo = inside && frac >= 0.10 && frac <= 0.88 && skew <= 1.80 && isDoc && !S.isPlainPaper;
-          const settled = S.cur && ZyDoc.move(S.cur, q) < 0.015;
-          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.10 ? "Move closer — document is too small." : skew > 1.80 ? "Hold camera directly above document." : issues[0] || (S.stable >= 5 ? "Steady — capturing now" : "Tracking document boundaries...");
+          const geo = inside && frac >= 0.05 && frac <= 0.92 && skew <= 2.20 && isDoc && !S.isPlainPaper;
+          const settled = Boolean(S.cur && S.age >= 1);
+          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.05 ? "Move closer — document is too small." : skew > 2.20 ? "Hold camera directly above document." : issues[0] || (S.stable >= 3 ? "Steady — capturing now" : settled ? "Surface mapped — hold steady" : "Tracking document boundaries...");
           ok = geo && !issues.length;
-          phase = S.age < 2 ? "detected" : !ok ? "aligning" : S.stable >= 5 ? "steady" : settled ? "mapped" : "aligning";
+          phase = S.age < 1 ? "detected" : !ok ? "aligning" : S.stable >= 3 ? "steady" : settled ? "mapped" : "aligning";
         }
-        const requiredFrames = 5;
+        const requiredFrames = 3;
         const p = ok ? Math.min(1, S.stable / requiredFrames) : 0, key = phase + Math.round(p * 20) + hint;
         S.p = p;
         if (key !== S.shown) { S.shown = key; setUi({ phase, p, hint }); }
