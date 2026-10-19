@@ -3328,6 +3328,98 @@ const ZyDoc = (() => {
     return aligned;
   }
 
+  // Persistent reusable typed array buffers for zero-allocation, ultra-fast 60fps tracking
+  let bufCap = 0;
+  let gBuf = null, bBuf = null, mBuf = null, eBuf = null, dlBuf = null, seenBuf = null;
+  function ensureBuffers(n) {
+    if (bufCap < n) {
+      bufCap = Math.max(n + 16384, 480 * 480);
+      gBuf = new Float32Array(bufCap);
+      bBuf = new Float32Array(bufCap);
+      mBuf = new Float32Array(bufCap);
+      eBuf = new Uint8Array(bufCap);
+      dlBuf = new Uint8Array(bufCap);
+      seenBuf = new Uint8Array(bufCap);
+    }
+  }
+
+  // Industrial-grade sub-pixel corner refinement via normal gradient line fitting
+  function refineQuad(qRaw, m, w, h) {
+    if (!qRaw || qRaw.length !== 4) return qRaw;
+    const lines = [];
+    for (let i = 0; i < 4; i++) {
+      const p1 = qRaw[i], p2 = qRaw[(i + 1) % 4];
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 24) {
+        const A = -dy, B = dx, C = dy * p1.x - dx * p1.y;
+        const norm = Math.hypot(A, B) || 1;
+        lines.push({ A: A / norm, B: B / norm, C: C / norm });
+        continue;
+      }
+      const ux = dx / len, uy = dy / len;
+      const nx = -uy, ny = ux;
+      const pts = [];
+      const samples = 14;
+      for (let s = 1; s <= samples; s++) {
+        const t = 0.12 + 0.76 * (s / (samples + 1));
+        const bx = p1.x + dx * t, by = p1.y + dy * t;
+        let bestV = 0, bestD = 0;
+        for (let d = -6; d <= 6; d++) {
+          const px = Math.round(bx + nx * d), py = Math.round(by + ny * d);
+          if (px >= 2 && px < w - 2 && py >= 2 && py < h - 2) {
+            const val = m[py * w + px];
+            if (val > bestV) { bestV = val; bestD = d; }
+          }
+        }
+        if (bestV > 28) pts.push({ x: bx + nx * bestD, y: by + ny * bestD });
+      }
+      if (pts.length >= 5) {
+        let mx = 0, my = 0;
+        for (const pt of pts) { mx += pt.x; my += pt.y; }
+        mx /= pts.length; my /= pts.length;
+        let sxx = 0, syy = 0, sxy = 0;
+        for (const pt of pts) {
+          const rx = pt.x - mx, ry = pt.y - my;
+          sxx += rx * rx; syy += ry * ry; sxy += rx * ry;
+        }
+        let A, B, C;
+        if (sxx >= syy) {
+          const slope = sxy / (sxx + 1e-7);
+          A = -slope; B = 1; C = slope * mx - my;
+        } else {
+          const slope = sxy / (syy + 1e-7);
+          A = 1; B = -slope; C = slope * my - mx;
+        }
+        const norm = Math.hypot(A, B) || 1;
+        lines.push({ A: A / norm, B: B / norm, C: C / norm });
+      } else {
+        const A = -dy, B = dx, C = dy * p1.x - dx * p1.y;
+        const norm = Math.hypot(A, B) || 1;
+        lines.push({ A: A / norm, B: B / norm, C: C / norm });
+      }
+    }
+
+    const refined = [];
+    for (let i = 0; i < 4; i++) {
+      const l1 = lines[(i + 3) % 4], l2 = lines[i];
+      const det = l1.A * l2.B - l1.B * l2.A;
+      if (Math.abs(det) > 0.04) {
+        const ix = (l1.B * l2.C - l2.B * l1.C) / det;
+        const iy = (l2.A * l1.C - l1.A * l2.C) / det;
+        if (Math.hypot(ix - qRaw[i].x, iy - qRaw[i].y) < 14) {
+          refined.push({
+            x: Math.max(0, Math.min(w - 1, ix)),
+            y: Math.max(0, Math.min(h - 1, iy))
+          });
+          continue;
+        }
+      }
+      refined.push({ x: qRaw[i].x, y: qRaw[i].y });
+    }
+    return refined;
+  }
+
   function detect(video, cv) {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!vw) return null;
@@ -3336,25 +3428,44 @@ const ZyDoc = (() => {
     const cx = cv.getContext("2d", { willReadFrequently: true });
     cx.drawImage(video, 0, 0, w, h);
     const d = cx.getImageData(0, 0, w, h).data, n = w * h;
-    const g = new Float32Array(n), b = new Float32Array(n), m = new Float32Array(n);
+    ensureBuffers(n);
+    const g = gBuf, b = bBuf, m = mBuf, e = eBuf, dl = dlBuf, seen = seenBuf;
     for (let i = 0; i < n; i++) g[i] = d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114;
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; b[i] = (g[i - w - 1] + g[i - w] + g[i - w + 1] + g[i - 1] + g[i] + g[i + 1] + g[i + w - 1] + g[i + w] + g[i + w + 1]) / 9; }
+    for (let y = 1; y < h - 1; y++) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const i = row + x;
+        b[i] = (g[i - w - 1] + g[i - w] + g[i - w + 1] + g[i - 1] + g[i] + g[i + 1] + g[i + w - 1] + g[i + w] + g[i + w + 1]) * 0.11111111;
+      }
+    }
     let sum = 0, sq = 0;
-    for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) {
-      const i = y * w + x;
-      const gx = b[i - w + 1] + 2 * b[i + 1] + b[i + w + 1] - b[i - w - 1] - 2 * b[i - 1] - b[i + w - 1];
-      const gy = b[i + w - 1] + 2 * b[i + w] + b[i + w + 1] - b[i - w - 1] - 2 * b[i - w] - b[i - w + 1];
-      const v = Math.abs(gx) + Math.abs(gy); m[i] = v; sum += v; sq += v * v;
+    for (let y = 3; y < h - 3; y++) {
+      const row = y * w;
+      for (let x = 3; x < w - 3; x++) {
+        const i = row + x;
+        const gx = b[i - w + 1] + 2 * b[i + 1] + b[i + w + 1] - b[i - w - 1] - 2 * b[i - 1] - b[i + w - 1];
+        const gy = b[i + w - 1] + 2 * b[i + w] + b[i + w + 1] - b[i - w - 1] - 2 * b[i - w] - b[i - w + 1];
+        const v = Math.abs(gx) + Math.abs(gy);
+        m[i] = v;
+        sum += v;
+        sq += v * v;
+      }
     }
     const cnt = (w - 6) * (h - 6), mean = sum / cnt, std = Math.sqrt(Math.max(0, sq / cnt - mean * mean));
     let best = null;
     for (const k of [0.95, 1.65]) {
       const thr = Math.max(26, mean + k * std);
-      const e = new Uint8Array(n);
-      for (let i = 0; i < n; i++) e[i] = m[i] > thr ? 1 : 0;
-      const dl = new Uint8Array(n);
-      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (e[i] || e[i - 1] || e[i + 1] || e[i - w] || e[i + w]) dl[i] = 1; }
-      const seen = new Uint8Array(n);
+      e.fill(0, 0, n);
+      dl.fill(0, 0, n);
+      seen.fill(0, 0, n);
+      for (let i = 0; i < n; i++) if (m[i] > thr) e[i] = 1;
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const i = row + x;
+          if (e[i] || e[i - 1] || e[i + 1] || e[i - w] || e[i + w]) dl[i] = 1;
+        }
+      }
       for (let s = 0; s < n; s++) {
         if (!dl[s] || seen[s]) continue;
         const st = [s], pts = []; seen[s] = 1;
@@ -3420,13 +3531,14 @@ const ZyDoc = (() => {
 
         const score = qa * sup * (isDocumentContent ? 1.3 : isPlainPaper ? 0.35 : 0.6);
         if (!best || score > best.score) {
+          const qPinpoint = refineQuad(qRaw, m, w, h);
           best = {
             score,
             isDocument: isDocumentContent,
             isPlainPaper,
             intStd,
             edgeRatio,
-            q: qRaw.map((p) => ({ x: p.x / w, y: p.y / h }))
+            q: qPinpoint.map((p) => ({ x: p.x / w, y: p.y / h }))
           };
         }
       }
@@ -3830,22 +3942,26 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
       raf = requestAnimationFrame(tick);
       const v = videoRef.current, oc = overlayRef.current;
       if (!v || !oc || !v.videoWidth) return;
-      if (t - last > 75) {
+      if (t - last > 55) {
         last = t;
         const r = ZyDoc.detect(v, work);
         if (r) {
           S.lost = 0;
           const alignedQ = (S.prev || S.cur) ? ZyDoc.alignQuads(S.prev || S.cur, r.q) : r.q;
           const moveDist = S.prev ? ZyDoc.move(S.prev, alignedQ) : 1;
-          S.stable = moveDist < 0.024 ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
-          // High-precision adaptive EMA filter for rock-solid stillness + smooth gliding
-          const alpha = moveDist < 0.012 ? 0.10 : moveDist < 0.06 ? 0.35 : 0.80;
+          S.stable = moveDist < 0.016 ? (S.stable || 0) + 1 : Math.max(0, (S.stable || 0) - 1);
+          // High-precision deadband + adaptive EMA filter:
+          // Deadzone (< 0.005): absolute stillness lock to eliminate hand tremor jitter
+          // Slow drift (0.005 - 0.025): ultra-smooth glide
+          // Moderate pan (0.025 - 0.08): responsive follow
+          // Rapid jump (>= 0.08): instantaneous snap
+          const alpha = moveDist < 0.005 ? 0.02 : moveDist < 0.025 ? 0.16 : moveDist < 0.08 ? 0.45 : 0.88;
           const smoothQ = S.prev ? S.prev.map((p, idx) => ({
             x: p.x + (alignedQ[idx].x - p.x) * alpha,
             y: p.y + (alignedQ[idx].y - p.y) * alpha
           })) : alignedQ;
           S.prev = smoothQ; S.target = smoothQ; S.cur = smoothQ; S.isDocument = r.isDocument; S.isPlainPaper = r.isPlainPaper;
-        } else if (++S.lost > 14) { S.target = null; S.prev = null; S.stable = 0; }
+        } else if (++S.lost > 12) { S.target = null; S.prev = null; S.stable = 0; }
         S.age = S.target ? (S.age || 0) + 1 : 0;
         let phase = "searching", hint = "", ok = false;
         if (S.proc) phase = "processing";
@@ -3858,15 +3974,15 @@ function SmartScanPage({ pushToast, onUseForIdentity, onScanComplete }) {
           const skew = Math.max(dd(0, 1) / dd(3, 2), dd(3, 2) / dd(0, 1), dd(0, 3) / dd(1, 2), dd(1, 2) / dd(0, 3));
           const issues = zyIssues(zyMeasure(v), false);
           const isDoc = S.isDocument !== false;
-          const geo = inside && frac >= 0.08 && skew <= 1.85 && isDoc && !S.isPlainPaper, settled = S.cur && ZyDoc.move(S.cur, q) < 0.024;
-          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.08 ? "Move closer — document is too small." : skew > 1.85 ? "Hold camera directly above document." : issues[0] || (S.stable >= 4 ? "Steady — capturing now" : "Tracking document boundaries...");
+          const geo = inside && frac >= 0.08 && skew <= 1.85 && isDoc && !S.isPlainPaper, settled = S.cur && ZyDoc.move(S.cur, q) < 0.016;
+          hint = S.isPlainPaper ? "Official document required — plain paper detected." : !isDoc ? "Point camera at an official ID or certificate." : !inside ? "Keep all document corners fully visible." : frac < 0.08 ? "Move closer — document is too small." : skew > 1.85 ? "Hold camera directly above document." : issues[0] || (S.stable >= 3 ? "Steady — capturing now" : "Tracking document boundaries...");
           ok = geo && !issues.length;
-          phase = S.age < 2 ? "detected" : !ok ? "aligning" : S.stable >= 4 ? "steady" : settled ? "mapped" : "aligning";
+          phase = S.age < 2 ? "detected" : !ok ? "aligning" : S.stable >= 3 ? "steady" : settled ? "mapped" : "aligning";
         }
-        const p = ok ? Math.min(1, S.stable / 5) : 0, key = phase + Math.round(p * 20) + hint;
+        const p = ok ? Math.min(1, S.stable / 3) : 0, key = phase + Math.round(p * 20) + hint;
         S.p = p;
         if (key !== S.shown) { S.shown = key; setUi({ phase, p, hint }); }
-        if (S.stable >= 5 && ok && !S.done) { S.done = true; setUi({ phase: "capturing", p: 1 }); captureDocRef.current(S.target); }
+        if (S.stable >= 3 && ok && !S.done) { S.done = true; setUi({ phase: "capturing", p: 1 }); captureDocRef.current(S.target); }
       }
       const dpr = window.devicePixelRatio || 1, cw = oc.clientWidth, ch = oc.clientHeight;
       if (oc.width !== Math.round(cw * dpr)) { oc.width = Math.round(cw * dpr); oc.height = Math.round(ch * dpr); }
