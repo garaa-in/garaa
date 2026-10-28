@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { execSync } = require('child_process');
 
 const envPath = path.resolve(__dirname, '..', '.env');
 const schemaPath = path.resolve(__dirname, '..', 'prisma', 'schema.prisma');
@@ -16,8 +17,16 @@ if (!fs.existsSync(envPath)) {
   console.log('[ENSURE_ENV] Created fallback .env file.');
 }
 
-// Check database provider from DATABASE_URL
-const dbUrl = (process.env.DATABASE_URL || '').trim();
+// Read DATABASE_URL from process.env or fallback to .env file
+let dbUrl = (process.env.DATABASE_URL || '').trim();
+if (!dbUrl && fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, 'utf8');
+  const match = envContent.match(/^DATABASE_URL\s*=\s*["']?([^"'\r\n]+)["']?/m);
+  if (match) {
+    dbUrl = match[1].trim();
+  }
+}
+
 const isPostgres = dbUrl.startsWith('postgresql://') || dbUrl.startsWith('postgres://');
 const targetProvider = isPostgres ? 'postgresql' : 'sqlite';
 
@@ -35,8 +44,8 @@ if (fs.existsSync(schemaPath)) {
 
 // Fallback DATABASE_URL if completely empty
 if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = 'file:./dev.db';
-  console.log('[ENSURE_ENV] Set process.env.DATABASE_URL="file:./dev.db".');
+  process.env.DATABASE_URL = dbUrl || 'file:./dev.db';
+  console.log(`[ENSURE_ENV] Active DATABASE_URL: ${isPostgres ? '[POSTGRESQL]' : 'file:./dev.db'}`);
 }
 
 // Ensure prisma directory exists

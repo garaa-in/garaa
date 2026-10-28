@@ -166,7 +166,13 @@ class AdminScansStore {
       const toSave = this.inMemoryScans.slice(0, 500);
       const tempPath = this.filePath + '.tmp';
       fs.writeFileSync(tempPath, JSON.stringify(toSave, null, 2), 'utf-8');
-      fs.renameSync(tempPath, this.filePath);
+      try {
+        fs.renameSync(tempPath, this.filePath);
+      } catch (renameErr) {
+        // Fallback for Windows where renameSync throws EPERM when target exists
+        fs.copyFileSync(tempPath, this.filePath);
+        try { fs.unlinkSync(tempPath); } catch (_) {}
+      }
     } catch (err) {
       console.error('[ADMIN_SCANS_STORE] Failed writing scans to disk:', err);
     }
