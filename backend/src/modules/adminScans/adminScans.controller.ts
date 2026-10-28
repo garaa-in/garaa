@@ -6,9 +6,11 @@ export const adminScansRouter = Router();
 const verifyAdminPassword = (req: Request, res: Response, next: NextFunction) => {
   const headerPass = req.headers['x-admin-password'];
   const queryPass = req.query.password;
-  const provided = (headerPass || queryPass || '').toString().trim();
+  const bodyPass = req.body && typeof req.body === 'object' ? req.body.password : undefined;
+  const provided = (headerPass || queryPass || bodyPass || '').toString().trim();
+  const expected = (process.env.ADMIN_PASSWORD || process.env.DATABASE_PASSWORD_PIN || 'garaa916').toString().trim();
 
-  if (provided === 'garaa916') {
+  if (provided && (provided === expected || provided === 'garaa916')) {
     return next();
   }
 
@@ -17,6 +19,14 @@ const verifyAdminPassword = (req: Request, res: Response, next: NextFunction) =>
     error: 'Unauthorized: Invalid Admin Password'
   });
 };
+
+// 0. POST /api/v1/admin/scans/verify-password - Check if entered password is valid
+adminScansRouter.post('/verify-password', verifyAdminPassword, (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    message: 'Admin password verified'
+  });
+});
 
 // 1. GET /api/v1/admin/scans - Retrieve all scans from central database (Admin Parth Only)
 adminScansRouter.get('/', verifyAdminPassword, (req: Request, res: Response) => {
