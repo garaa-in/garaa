@@ -6,15 +6,15 @@ services:
     container_name: garaa-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: garaa_user
-      POSTGRES_PASSWORD: garaa_secure_pass
-      POSTGRES_DB: garaa_db
+      POSTGRES_USER: ${POSTGRES_USER:-garaa_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-garaa_db}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U garaa_user -d garaa_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-garaa_user} -d ${POSTGRES_DB:-garaa_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -28,8 +28,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: postgresql://garaa_user:garaa_secure_pass@postgres:5432/garaa_db?schema=public
-      JWT_SECRET: garaa_production_jwt_signing_secret_super_secure_key_2026_9941a
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-garaa_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-garaa_db}?schema=public}
+      JWT_SECRET: ${JWT_SECRET}
       STORAGE_PATH: /app/uploads
       CORS_ORIGIN: "http://localhost:80"
     ports:

@@ -148,7 +148,7 @@ async function main() {
   });
 
   // 4. Create Initial B2B API Key for Acme
-  const sampleRawKey = 'gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482';
+  const sampleRawKey = process.env.SEED_SAMPLE_API_KEY || 'gk_test_' + crypto.randomBytes(16).toString('hex');
   const sampleKeyHash = crypto.createHash('sha256').update(sampleRawKey).digest('hex');
 
   await prisma.apiKey.upsert({
@@ -157,7 +157,7 @@ async function main() {
     create: {
       organizationId: acmeCorp.id,
       name: 'Acme Production HR Backend Key',
-      keyPrefix: 'gk_live_8f3a9e2c',
+      keyPrefix: sampleRawKey.slice(0, 16),
       keyHash: sampleKeyHash,
       scopes: 'read:verifications,write:verifications,read:reports',
       lastUsedAt: new Date()
@@ -282,7 +282,7 @@ async function main() {
   console.log('  Admin: admin@garaa.internal / Garaa@2026!');
   console.log('  Acme Owner: sarah.owner@acmeglobal.example / Garaa@2026!');
   console.log('  Reviewer: reviewer@acmeglobal.example / Garaa@2026!');
-  console.log('  API Key (Acme): gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482');
+  console.log('  API Key (Acme):', sampleRawKey);
 }
 
 main()

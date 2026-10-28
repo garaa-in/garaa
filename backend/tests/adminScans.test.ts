@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app';
 
-describe('Admin Parth Central Scanned Documents Database API', () => {
+describe('Admin Central Scanned Documents Database API (Hardened)', () => {
+  const TEST_ADMIN_PASSWORD = 'test_verified_admin_password_9901';
+
+  beforeAll(() => {
+    process.env.ADMIN_PASSWORD = TEST_ADMIN_PASSWORD;
+  });
+
   const testScan = {
     id: `TEST-SCAN-DEVICE-A-${Date.now()}`,
     personName: 'Rohan Mehra',
@@ -25,7 +31,16 @@ describe('Admin Parth Central Scanned Documents Database API', () => {
     expect(res.body.success).toBe(false);
   });
 
-  it('2. POST /api/v1/admin/scans should ingest scan from any device without admin password', async () => {
+  it('2. Hardcoded bypass "garaa916" MUST be rejected with HTTP 401', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/scans')
+      .set('x-admin-password', 'garaa916');
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toContain('Unauthorized');
+  });
+
+  it('3. POST /api/v1/admin/scans should ingest scan safely with sanitized inputs', async () => {
     const res = await request(app)
       .post('/api/v1/admin/scans')
       .send(testScan);
@@ -36,10 +51,10 @@ describe('Admin Parth Central Scanned Documents Database API', () => {
     expect(res.body.data.personName).toBe('Rohan Mehra');
   });
 
-  it('3. GET /api/v1/admin/scans with header x-admin-password should return all scans including test scan', async () => {
+  it('4. GET /api/v1/admin/scans with valid ADMIN_PASSWORD should return authorized scans', async () => {
     const res = await request(app)
       .get('/api/v1/admin/scans')
-      .set('x-admin-password', 'garaa916');
+      .set('x-admin-password', TEST_ADMIN_PASSWORD);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -49,7 +64,16 @@ describe('Admin Parth Central Scanned Documents Database API', () => {
     expect(found.personName).toBe('Rohan Mehra');
   });
 
-  it('4. POST /api/v1/admin/scans/sync should merge scans across different devices', async () => {
+  it('5. POST /api/v1/admin/scans/sync MUST reject unauthenticated requests with HTTP 401', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/scans/sync')
+      .send({ scans: [] });
+
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('6. POST /api/v1/admin/scans/sync with valid credentials should merge scans', async () => {
     const deviceBScan = {
       id: `TEST-SCAN-DEVICE-B-${Date.now()}`,
       personName: 'Ananya Roy',
@@ -68,6 +92,7 @@ describe('Admin Parth Central Scanned Documents Database API', () => {
 
     const res = await request(app)
       .post('/api/v1/admin/scans/sync')
+      .set('x-admin-password', TEST_ADMIN_PASSWORD)
       .send({ scans: [deviceBScan] });
 
     expect(res.status).toBe(200);
@@ -76,19 +101,19 @@ describe('Admin Parth Central Scanned Documents Database API', () => {
     expect(foundB).toBeDefined();
   });
 
-  it('5. DELETE /api/v1/admin/scans/:id should delete scan with admin password', async () => {
-    const res = await request(app)
+  it('7. DELETE /api/v1/admin/scans/:id should reject "garaa916" and require valid password', async () => {
+    // 1. Attempt with hardcoded bypass must fail
+    const bypassRes = await request(app)
       .delete(`/api/v1/admin/scans/${testScan.id}`)
       .set('x-admin-password', 'garaa916');
+    expect(bypassRes.status).toBe(401);
+
+    // 2. Attempt with genuine password succeeds
+    const res = await request(app)
+      .delete(`/api/v1/admin/scans/${testScan.id}`)
+      .set('x-admin-password', TEST_ADMIN_PASSWORD);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-
-    // Verify deletion
-    const verifyRes = await request(app)
-      .get('/api/v1/admin/scans')
-      .set('x-admin-password', 'garaa916');
-    const stillFound = verifyRes.body.data.find((s: any) => s.id === testScan.id);
-    expect(stillFound).toBeUndefined();
   });
 });

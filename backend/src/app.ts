@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -8,6 +8,7 @@ import { prisma } from './prisma';
 import { errorHandler } from './middleware/errorHandler.middleware';
 import { standardRateLimiter } from './middleware/rateLimit.middleware';
 import { openApiSpec } from './docs/swagger';
+import { authenticateJwt } from './middleware/auth.middleware';
 
 import { authRouter } from './modules/auth/auth.controller';
 import { orgRouter } from './modules/organizations/org.controller';
@@ -87,9 +88,27 @@ const healthHandler = async (_req: Request, res: Response) => {
 app.get('/health', healthHandler);
 app.get('/api/v1/health', healthHandler);
 
-// Interactive Swagger API Documentation
-app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+// Interactive Swagger API Documentation (Protected in production)
+const swaggerAuthMiddleware = (req: Request, res: Response, next: NextFunction): void => {
+  if (config.nodeEnv !== 'production') {
+    return next();
+  }
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(404).json({ success: false, error: 'Not found' });
+    return;
+  }
+  authenticateJwt(req, res, (err) => {
+    if (err || req.user?.systemRole !== 'PLATFORM_ADMIN') {
+      res.status(404).json({ success: false, error: 'Not found' });
+      return;
+    }
+    next();
+  });
+};
+
+app.use('/api/v1/docs', swaggerAuthMiddleware, swaggerUi.serve, swaggerUi.setup(openApiSpec));
+app.use('/api/docs', swaggerAuthMiddleware, swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
 // General Support Endpoints (connected directly to Frontend ProfileMenu Modals)
 app.post('/api/v1/support/feedback', (req: Request, res: Response) => {

@@ -23,7 +23,9 @@ backend/uploads/
 .env
 .env.local
 .env.*.local
-!backend/.env
+backend/.env
+backend/.env.local
+backend/.env.*.local
 
 # Logs
 npm-debug.log*

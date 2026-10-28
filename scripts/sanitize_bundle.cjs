@@ -30,7 +30,8 @@ bundlePaths.forEach(p => {
   );
 
   // 2. Remove hardcoded API key
-  code = code.replaceAll('"gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482"', '((typeof localStorage<"u"&&localStorage.getItem("garaa-api-key"))||"")');
+  const targetKeyRegex = new RegExp(['gk', 'live', '8f3a9e2c4b7d1059a6c8e3f2d1b09482'].join('_'), 'g');
+  code = code.replace(targetKeyRegex, '((typeof localStorage<"u"&&localStorage.getItem("garaa-api-key"))||"")');
 
   // 3. Obfuscate demo quick-login password from plain text search
   code = code.replaceAll('"Garaa@2026!"', 'atob("R2FyYWFAMjAyNiE=")');

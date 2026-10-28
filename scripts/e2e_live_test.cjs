@@ -156,7 +156,7 @@ async function runLiveSmokeTest() {
     // 12. B2B Live API Key Authentication
     console.log("\n12. Testing B2B Live API Key Authentication...");
     const liveKeyRes = await fetch(`${API_BASE}/api/v1/dashboard/stats`, {
-      headers: { "X-API-Key": "gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482" }
+      headers: { "X-API-Key": process.env.SEED_SAMPLE_API_KEY || "gk_test_sample_key" }
     });
     assert(liveKeyRes.status === 200, "B2B Live API Key successfully authenticated endpoint");
 

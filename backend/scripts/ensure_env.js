@@ -1,17 +1,18 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const envPath = path.resolve(__dirname, '..', '.env');
-const prismaDevDb = path.resolve(__dirname, '..', 'prisma', 'dev.db');
 
 // Ensure .env exists with default values if not present
 if (!fs.existsSync(envPath)) {
+  const generatedSecret = crypto.randomBytes(32).toString('hex');
   fs.writeFileSync(
     envPath,
-    'PORT=10000\nNODE_ENV=production\nDATABASE_URL="file:./dev.db"\nJWT_SECRET=crivex_jwt_secret_render_production_key_2026\nCORS_ORIGIN=*\nSTORAGE_DIR=./uploads/private\n',
+    `PORT=10000\nNODE_ENV=production\nDATABASE_URL="file:./dev.db"\nJWT_SECRET=${generatedSecret}\nCORS_ORIGIN=*\nSTORAGE_DIR=./uploads/private\n`,
     'utf8'
   );
-  console.log('[ENSURE_ENV] Created fallback .env file for Render build environment.');
+  console.log('[ENSURE_ENV] Created secure fallback .env file with generated random entropy key.');
 }
 
 // Always ensure DATABASE_URL is defined in process.env

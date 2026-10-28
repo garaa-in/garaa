@@ -117,7 +117,7 @@ All synthetic test accounts share the demo password: `Garaa@2026!`
 
 ### Pre-Seeded B2B API Key (Acme Global Recruiting)
 ```
-gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482
+gk_live_SAMPLE_API_KEY_FOR_LOCAL_TESTING_ONLY
 ```
 *Scopes: `read:verifications`, `write:verifications`, `read:reports`, `write:documents`*
 
@@ -185,20 +185,20 @@ curl -X GET http://localhost:4000/health
 ### 2. Query Verifications Using B2B API Key
 ```bash
 curl -X GET http://localhost:4000/api/v1/verifications \
-  -H "X-API-Key: gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482"
+  -H "X-API-Key: gk_live_SAMPLE_API_KEY_FOR_LOCAL_TESTING_ONLY"
 ```
 
 ### 3. Upload a Document
 ```bash
 curl -X POST http://localhost:4000/api/v1/documents/upload \
-  -H "X-API-Key: gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482" \
+  -H "X-API-Key: gk_live_SAMPLE_API_KEY_FOR_LOCAL_TESTING_ONLY" \
   -F "file=@/path/to/document.png"
 ```
 
 ### 4. Create and Trigger a Verification Request
 ```bash
 curl -X POST http://localhost:4000/api/v1/verifications \
-  -H "X-API-Key: gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482" \
+  -H "X-API-Key: gk_live_SAMPLE_API_KEY_FOR_LOCAL_TESTING_ONLY" \
   -H "Content-Type: application/json" \
   -d '{
     "documentId": "<DOCUMENT_ID_FROM_UPLOAD>",
@@ -212,7 +212,7 @@ curl -X POST http://localhost:4000/api/v1/verifications \
 ### 5. Export Summary CSV Report
 ```bash
 curl -X GET http://localhost:4000/api/v1/reports/export/summary-csv \
-  -H "X-API-Key: gk_live_8f3a9e2c4b7d1059a6c8e3f2d1b09482" \
+  -H "X-API-Key: gk_live_SAMPLE_API_KEY_FOR_LOCAL_TESTING_ONLY" \
   -o "garaa_verifications_export.csv"
 ```
 

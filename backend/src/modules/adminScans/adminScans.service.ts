@@ -164,7 +164,9 @@ class AdminScansStore {
       }
       // Save top 500 scans to avoid uncontrolled growth
       const toSave = this.inMemoryScans.slice(0, 500);
-      fs.writeFileSync(this.filePath, JSON.stringify(toSave, null, 2), 'utf-8');
+      const tempPath = this.filePath + '.tmp';
+      fs.writeFileSync(tempPath, JSON.stringify(toSave, null, 2), 'utf-8');
+      fs.renameSync(tempPath, this.filePath);
     } catch (err) {
       console.error('[ADMIN_SCANS_STORE] Failed writing scans to disk:', err);
     }
@@ -222,7 +224,7 @@ class AdminScansStore {
   public syncScans(incoming: AdminScanRecord[]): AdminScanRecord[] {
     this.initIfNeeded();
     if (!Array.isArray(incoming) || incoming.length === 0) {
-      return this.getAllScans();
+      return [];
     }
 
     const map = new Map<string, AdminScanRecord>();
