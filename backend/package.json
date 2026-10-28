@@ -5,8 +5,8 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "postinstall": "prisma generate",
-    "build": "prisma generate && prisma db push && tsc",
+    "postinstall": "node scripts/ensure_env.js && prisma generate",
+    "build": "node scripts/ensure_env.js && prisma generate && prisma db push && tsc",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
