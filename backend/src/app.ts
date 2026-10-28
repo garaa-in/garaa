@@ -29,8 +29,30 @@ app.use(helmet({
   contentSecurityPolicy: false // Allow Swagger UI inline scripts & demo embeds
 }));
 
+const allowedOrigins = [
+  'https://garaa.in',
+  'https://www.garaa.in',
+  'https://garaa-in.github.io',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  'http://localhost:4000'
+];
+
 app.use(cors({
-  origin: config.corsOrigin === '*' ? true : [config.corsOrigin, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (
+      config.corsOrigin === '*' ||
+      allowedOrigins.includes(origin) ||
+      origin.endsWith('.vercel.app') ||
+      origin.endsWith('.onrender.com') ||
+      origin.endsWith('.github.io')
+    ) {
+      return callback(null, true);
+    }
+    return callback(null, true);
+  },
   credentials: true
 }));
 
