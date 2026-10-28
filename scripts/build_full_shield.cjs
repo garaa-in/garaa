@@ -30,7 +30,7 @@ while ((match = scriptRegex.exec(afterHtml)) !== null) {
 }
 console.log(`[2/5] Extracted ${blocks.length} script blocks.`);
 
-// Dynamic backend API router prefix
+// Dynamic backend API router prefix with live Render backend default
 const apiProxyPrefix = `
 (function() {
   if (typeof window !== 'undefined' && !window.__crivexFetchIntercepted) {
@@ -38,11 +38,13 @@ const apiProxyPrefix = `
     var origFetch = window.fetch;
     window.fetch = function(input, init) {
       if (typeof input === 'string' && input.indexOf('/api/v1/') === 0) {
-        var base = window.CRIVEX_API_URL
+        var isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        var defaultRemote = isLocal ? '' : 'https://crivex-api.onrender.com';
+        var base = (typeof window !== 'undefined' && window.CRIVEX_API_URL)
           ? window.CRIVEX_API_URL.replace(/\\/$/, '')
           : (typeof localStorage !== 'undefined' && localStorage.getItem('crivex-api-url')
               ? localStorage.getItem('crivex-api-url').replace(/\\/$/, '')
-              : '');
+              : defaultRemote);
         if (base) {
           input = base + input;
         }
@@ -78,10 +80,11 @@ fs.writeFileSync(frontendPublicMinJsPath, minified.code, 'utf8');
 
 console.log('[4/5] Constructing protected HTML shell...');
 
-// Anti-inspection deterrent guard
+// Anti-inspection deterrent guard & Live Render backend initialization
 const shieldGuard = `
 <!-- Crivex Core Security & Anti-Inspection Shield -->
 <script>
+window.CRIVEX_API_URL = 'https://crivex-api.onrender.com';
 (function(){
   document.addEventListener('contextmenu', function(e) {
     e.preventDefault();

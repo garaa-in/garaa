@@ -1076,6 +1076,7 @@ body.zx-app #zsd-open{display:block}
 
 <!-- Crivex Core Security & Anti-Inspection Shield -->
 <script>
+window.CRIVEX_API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? '' : 'https://crivex-api.onrender.com';
 (function(){
   document.addEventListener('contextmenu', function(e) {
     e.preventDefault();
