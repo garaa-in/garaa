@@ -114,6 +114,16 @@ describe('Comprehensive Security Regression & Hardening Verification Suite', () 
     expect(res.body.error).toContain('Unauthorized');
   });
 
+  // --- ITEM 3b: Fake Honeypot Canary Passwords from View-Source Trigger Alarm and 401 ---
+  it('3b. Honeypot decoy canary credentials from view-source trigger security alarm and are rejected with HTTP 401', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/scans/verify-password')
+      .send({ password: 'GrA_M4st3r#3C8859$1083!Canary' });
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toContain('Canary honeypot token detected');
+  });
+
   // --- ITEM 4: Authorized Administrators Can Still Use Functions ---
   it('4. Legitimate administrator credentials permit access to admin scans', async () => {
     const res = await request(app)

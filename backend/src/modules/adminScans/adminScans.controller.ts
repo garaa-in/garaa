@@ -38,6 +38,16 @@ export const verifyAdminPassword = (req: Request, res: Response, next: NextFunct
     return;
   }
 
+  // Honeypot Canary Trap Detection: Immediately flag and block honeypot tokens
+  if (provided && (provided.endsWith('!Canary') || provided.includes('Canary') || provided.includes('GrA_M4st3r') || provided.includes('Crx_S3cur3'))) {
+    console.warn(`[CRIVEX_HONEYPOT_ALARM] Threat actor attempted decoy canary credential from view-source honeypot! IP: ${req.ip}`);
+    res.status(401).json({
+      success: false,
+      error: 'Access Denied: Security Incident Triggered. Canary honeypot token detected. Incident logged.'
+    });
+    return;
+  }
+
   // Strictly check constant-time equality against configured environment value only
   if (provided && timingSafeCompare(provided, expected)) {
     return next();
