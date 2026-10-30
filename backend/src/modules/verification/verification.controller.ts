@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { VerificationService } from './verification.service';
+import { WatchlistService } from './watchlist.service';
 import { authenticateFlexible } from '../../middleware/apiKey.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 
@@ -51,6 +52,55 @@ verificationRouter.get('/', async (req: Request, res: Response, next: NextFuncti
       offset
     );
     res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const litigationCheckSchema = z.object({
+  subjectName: z.string().min(2, 'Subject name must be at least 2 characters'),
+  declaredIdentifier: z.string().optional(),
+  consentGiven: z.boolean().refine(val => val === true, {
+    message: 'Mandatory Consent Required: Digital Personal Data Protection (DPDP) Act compliance requires verifiable affirmative candidate consent before executing criminal litigation screening.'
+  })
+});
+
+// Search & List official criminal and sanctions records
+verificationRouter.get('/watchlist/search', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const search = req.query.search as string;
+    const source = req.query.source as string;
+    const category = req.query.category as string;
+    const limit = parseInt(req.query.limit as string || '50', 10);
+    const offset = parseInt(req.query.offset as string || '0', 10);
+
+    const result = await WatchlistService.queryRecords({ search, source, category, limit, offset });
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Execute on-demand criminal & litigation screening on a subject with verifiable consent
+verificationRouter.post('/litigation-check', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const validated = litigationCheckSchema.parse(req.body);
+    const matchResult = await WatchlistService.screenCandidate(
+      validated.subjectName,
+      validated.declaredIdentifier
+    );
+
+    res.json({
+      success: true,
+      data: {
+        subjectName: validated.subjectName,
+        consentVerified: true,
+        timestamp: new Date().toISOString(),
+        screeningResult: matchResult.matched ? 'CRIMINAL_RECORD_MATCH_FOUND' : 'CLEAR_NO_RECORDS_FOUND',
+        riskLevel: matchResult.matched ? (matchResult.record?.riskLevel || 'CRITICAL') : 'LOW',
+        matchDetails: matchResult.matched ? matchResult : null
+      }
+    });
   } catch (err) {
     next(err);
   }

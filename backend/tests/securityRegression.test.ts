@@ -267,4 +267,52 @@ describe('Comprehensive Security Regression & Hardening Verification Suite', () 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
   });
+
+  // --- ITEM 13: Criminal & Litigation Screening Consent Compliance ---
+  it('13. Litigation Check without verifiable candidate consent fails with DPDP compliance error (HTTP 400)', async () => {
+    const res = await request(app)
+      .post('/api/v1/verifications/litigation-check')
+      .set('Authorization', `Bearer ${orgAToken}`)
+      .send({
+        subjectName: 'Rohan Mehra',
+        consentGiven: false // Missing consent
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(JSON.stringify(res.body)).toContain('Digital Personal Data Protection');
+  });
+
+  // --- ITEM 14: Dynamic Database Watchlist Matching ---
+  it('14. Litigation Check with consent flags official fugitive from database (Dawood Ibrahim / NIA)', async () => {
+    const res = await request(app)
+      .post('/api/v1/verifications/litigation-check')
+      .set('Authorization', `Bearer ${orgAToken}`)
+      .send({
+        subjectName: 'Dawood Ibrahim Kaskar',
+        consentGiven: true
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.screeningResult).toBe('CRIMINAL_RECORD_MATCH_FOUND');
+    expect(res.body.data.riskLevel).toBe('CRITICAL');
+    expect(res.body.data.matchDetails.record.source).toBe('NIA_WANTED');
+  });
+
+  // --- ITEM 15: Clean Subject Passes Litigation Check ---
+  it('15. Clean candidate passes litigation check with CLEAR status', async () => {
+    const res = await request(app)
+      .post('/api/v1/verifications/litigation-check')
+      .set('Authorization', `Bearer ${orgAToken}`)
+      .send({
+        subjectName: 'Vikramaditya Singhania',
+        consentGiven: true
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.screeningResult).toBe('CLEAR_NO_RECORDS_FOUND');
+    expect(res.body.data.riskLevel).toBe('LOW');
+  });
 });

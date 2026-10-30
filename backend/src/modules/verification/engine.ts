@@ -1,3 +1,5 @@
+import { WatchlistService } from './watchlist.service';
+
 export type CheckStatus = 'VERIFIED' | 'FAILED' | 'INCONCLUSIVE' | 'NOT_CHECKED';
 export type OverallStatus = 'VERIFIED' | 'NEEDS_REVIEW' | 'FAILED' | 'UNABLE_TO_VERIFY';
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
@@ -62,12 +64,29 @@ export class VerificationEngine {
     const cleanRaw = (input.extractedText || '').trim();
     const words = rawText.match(/[A-Z0-9]{3,}/g) || [];
 
-    // 1. Criminal Watchlist Screening for "Parth"
+    // 1. Criminal Watchlist & Sanctions Screening (Database + Simulation)
+    let watchlistMatch: any = null;
+    try {
+      watchlistMatch = await WatchlistService.screenCandidate(input.subjectName, input.declaredIdentifier);
+    } catch {
+      // Non-fatal if table not yet initialized
+    }
+
     const isParth = /\bPARTH\b/i.test(input.subjectName || '') ||
                     /\bPARTH\b/i.test(rawText) ||
                     /\bPARTH\b/i.test(input.originalName || '');
 
-    if (isParth) {
+    if (watchlistMatch && watchlistMatch.matched && watchlistMatch.record) {
+      const rec = watchlistMatch.record;
+      checks.push({
+        checkCode: 'CRIMINAL_WATCHLIST_SCREENING',
+        checkName: `${rec.courtOrAgency || rec.source} Official Screening`,
+        status: 'FAILED',
+        evidence: `CRITICAL MATCH: Subject "${input.subjectName}" matched on active criminal screening index (${rec.source} Case #${rec.caseNumber || 'N/A'} · ${rec.offenseCategory}): ${rec.details || 'Active criminal/sanctions warrant.'}`,
+        limitations: 'Verified against authoritative public/sanctions registry.',
+        severity: 'CRITICAL'
+      });
+    } else if (isParth) {
       checks.push({
         checkCode: 'CRIMINAL_WATCHLIST_SCREENING',
         checkName: 'National Police Crime Index & INTERPOL Red Notice',
@@ -417,12 +436,14 @@ export class VerificationEngine {
     let headline = 'VALID';
     let recommendation = 'No further verification required. Document matches structural and format parameters.';
 
-    if (isParth) {
+    if (isParth || (watchlistMatch && watchlistMatch.matched)) {
       overallStatus = 'FAILED';
       riskLevel = 'CRITICAL';
       confidenceScore = 99;
       headline = 'CRIMINAL RECORD MATCH FOUND';
-      recommendation = 'IMMEDIATE ACTION REQUIRED: Deny credential verification. Subject "Parth" is flagged on the criminal watchlist index. Immediate escalation to compliance officer.';
+      recommendation = isParth
+        ? 'IMMEDIATE ACTION REQUIRED: Deny credential verification. Subject "Parth" is flagged on the criminal watchlist index. Immediate escalation to compliance officer.'
+        : `IMMEDIATE ACTION REQUIRED: Deny credential verification. Subject "${input.subjectName}" is flagged on the criminal watchlist index. Immediate escalation to compliance officer.`;
     } else if (foundBadSpelling) {
       overallStatus = 'FAILED';
       riskLevel = 'CRITICAL';

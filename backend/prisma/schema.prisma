@@ -196,3 +196,25 @@ model AuditLog {
   @@index([userId])
   @@index([action])
 }
+
+model WatchlistRecord {
+  id              String    @id @default(uuid())
+  entityName      String
+  aliases         String?   // JSON array string of aliases / alternative spellings
+  dateOfBirth     String?
+  identifier      String?   // National ID, Passport, PAN, or Reference #
+  source          String    // CBI_MOST_WANTED, NIA_WANTED, INTERPOL_RED_NOTICE, ECOURTS_LITIGATION, SANCTIONS_UNSC, OFAC
+  caseNumber      String?
+  courtOrAgency   String?
+  offenseCategory String    // FINANCIAL_FRAUD, CYBER_CRIME, TERRORISM, ORGANIZED_CRIME, FORGERY, HAWALA
+  riskLevel       String    @default("CRITICAL") // LOW, MEDIUM, HIGH, CRITICAL
+  status          String    @default("ACTIVE")   // ACTIVE, WANTED, CHARGESHEETED, CONVICTED
+  details         String?
+  publishedDate   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([entityName])
+  @@index([source])
+  @@index([caseNumber])
+}
