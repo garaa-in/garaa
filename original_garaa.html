@@ -3493,10 +3493,28 @@ function DatabaseVault({ pushToast }) {
     } catch (storageError) {}
   }, []);
   const openVault = () => { setOpen(true); setUnlocked(false); setPassword(""); setError(""); };
-  const unlock = (event) => {
+  const unlock = async (event) => {
     event.preventDefault();
-    if (password !== "9160") { setError("Incorrect password. Try the 4-digit Database password."); return; }
-    setUnlocked(true); setError("");
+    const entered = (password || "").trim();
+    if (!entered) { setError("Please enter the administrator password."); return; }
+    setError("Verifying credentials...");
+    try {
+      const res = await fetch("/api/v1/admin/scans/verify-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-password": entered },
+        body: JSON.stringify({ password: entered })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.success) {
+        setUnlocked(true);
+        setError("");
+        if (typeof pushToast === "function") pushToast("👑 Access Granted: Welcome Admin to Database Vault");
+      } else {
+        setError((data && data.error) || "Incorrect password. Access denied.");
+      }
+    } catch (e) {
+      setError("Unable to connect to verification server. Please retry.");
+    }
   };
   const saveKey = (kind) => {
     try { window.localStorage.setItem("garaa-database-keys", JSON.stringify(keys)); } catch (storageError) {}
@@ -3531,7 +3549,7 @@ function DatabaseVault({ pushToast }) {
     open && !unlocked && h("div", { className: "fixed inset-0 z-[100] bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4" },
       h("div", { className: "garaa-modal-surface w-full max-w-sm rounded-3xl bg-white border border-slate-200 shadow-2xl p-6" },
         h("div", { className: "flex items-start gap-3 mb-5" }, h("div", { className: "w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center" }, h(Icon, { name: "Lock", size: 20 })), h("div", null, h("h3", { style: disp, className: "font-bold text-[#0B1220]" }, "Unlock Database"), h("p", { className: "text-xs text-slate-500 mt-1" }, "Enter the Database password to view connection fields."))),
-        h("form", { onSubmit: unlock, className: "space-y-3" }, h("input", { type: "password", inputMode: "numeric", autoFocus: true, value: password, onChange: (event) => setPassword(event.target.value), placeholder: "Database password", className: "w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-[#0B1220] outline-none focus:border-[var(--acc-1)]" }), error && h("div", { className: "text-xs font-semibold text-rose-600" }, error), h("div", { className: "flex gap-2 pt-2" }, h("button", { type: "button", onClick: () => setOpen(false), className: "flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600" }, "Cancel"), h("button", { type: "submit", className: "flex-1 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white" }, "Unlock")))
+        h("form", { onSubmit: unlock, className: "space-y-3" }, h("input", { type: "password", autoFocus: true, value: password, onChange: (event) => setPassword(event.target.value), placeholder: "Administrator password", className: "w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-[#0B1220] outline-none focus:border-[var(--acc-1)]" }), error && h("div", { className: "text-xs font-semibold text-rose-600" }, error), h("div", { className: "flex gap-2 pt-2" }, h("button", { type: "button", onClick: () => setOpen(false), className: "flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-600" }, "Cancel"), h("button", { type: "submit", className: "flex-1 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white" }, "Unlock")))
       )
     )
   );

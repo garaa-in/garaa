@@ -218,3 +218,29 @@ model WatchlistRecord {
   @@index([source])
   @@index([caseNumber])
 }
+
+model AdminScan {
+  id              String   @id
+  timestamp       String
+  isoDate         String
+  personName      String
+  documentType    String
+  documentTypeId  String?
+  fileName        String
+  status          String
+  isValid         Boolean  @default(true)
+  confidence      Int      @default(90)
+  photoUrl        String?
+  reasons         String?  // JSON string array of reasons
+  rawTextPreview  String?
+  source          String?
+  scannedBy       String?
+  deviceInfo      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([personName])
+  @@index([documentType])
+  @@index([status])
+}
+

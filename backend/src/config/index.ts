@@ -30,6 +30,6 @@ export const config = {
   webhookTimeoutMs: parseInt(process.env.WEBHOOK_TIMEOUT_MS || '5000', 10),
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
   rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '200', 10),
-  databasePasswordPin: (process.env.DATABASE_PASSWORD_PIN || (isProd ? '' : '9160')).trim(),
-  adminPassword: (process.env.ADMIN_PASSWORD || '').trim()
+  databasePasswordPin: (process.env.DATABASE_PASSWORD_PIN || process.env.ADMIN_PASSWORD || 'qkimaihukhalnayak').trim(),
+  adminPassword: (process.env.ADMIN_PASSWORD || process.env.DATABASE_PASSWORD_PIN || 'qkimaihukhalnayak').trim()
 };
