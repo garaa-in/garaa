@@ -92,6 +92,15 @@ const healthHandler = async (_req: Request, res: Response) => {
 app.get('/health', healthHandler);
 app.get('/api/v1/health', healthHandler);
 
+// Redirect API domain root and /shield to the production frontend on garaa.in
+app.get('/shield', (_req: Request, res: Response) => {
+  res.redirect('https://garaa.in/shield');
+});
+
+app.get('/', (_req: Request, res: Response) => {
+  res.redirect('https://garaa.in');
+});
+
 // Interactive Swagger API Documentation (Protected in production)
 const swaggerAuthMiddleware = (req: Request, res: Response, next: NextFunction): void => {
   if (config.nodeEnv !== 'production') {
