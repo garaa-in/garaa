@@ -1,4 +1,88 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07080a"><title>GARAA Shield — Intelligence Behind Every Defence</title>
+<!--
+================================================================================
+GARAA SECURE VERIFICATION & CYBERSECURITY PLATFORM
+PROPRIETARY, COPYRIGHTED & LICENSED INTELLECTUAL PROPERTY — ALL RIGHTS RESERVED
+--------------------------------------------------------------------------------
+NOTICE: This software platform, including its user interface, algorithms,
+cryptographic verification engines, data structures, and compiled client
+bundles, is strictly proprietary and licensed to GARAA Enterprise Systems.
+
+UNAUTHORIZED VIEWING OF SOURCE CODE, REVERSE ENGINEERING, DECOMPILATION,
+ASSET EXTRACTION, SCRAPING, OR DATA HARVESTING IS STRICTLY PROHIBITED
+UNDER THE INFORMATION TECHNOLOGY ACT, 2000 (SECTIONS 43, 66, 72)
+AND APPLICABLE INTERNATIONAL COPYRIGHT AND INTELLECTUAL PROPERTY LAWS.
+
+SECURITY AUDIT TELEMETRY IS ACTIVELY RECORDED ON ALL ACCESS ATTEMPTS.
+================================================================================
+-->
+<!DOCTYPE html><html lang="en"><head>
+<script>
+(function() {
+  function triggerLicenseAlert(reason) {
+    var modal = document.getElementById('garaa-license-modal');
+    if (modal) {
+      modal.style.display = 'flex';
+      var r = document.getElementById('garaa-warning-reason');
+      if (r && reason) r.textContent = reason;
+    }
+    console.clear();
+    console.log('%c⚠️ PROPRIETARY & LICENSED PLATFORM ⚠️', 'font-size:20px;font-weight:900;color:#ef4444;background:#05060a;padding:8px 14px;border:2px solid #ef4444;border-radius:6px;');
+    console.warn('CRIVEX / GARAA SECURITY SHIELD: Source inspection and decompilation are prohibited under the IT Act (Sections 43 & 66).');
+  }
+  window.__triggerLicenseAlert = triggerLicenseAlert;
+
+  // Intercept Ctrl+U, F12, Ctrl+Shift+I/J/C, Ctrl+S immediately with capture
+  window.addEventListener('keydown', function(e) {
+    var k = (e.key || '').toLowerCase();
+    var code = e.keyCode || e.which;
+
+    // Ctrl+U or Cmd+U (View Source)
+    if ((e.ctrlKey || e.metaKey) && (k === 'u' || code === 85)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('View Source Attempt (Ctrl+U)');
+      return false;
+    }
+
+    // F12 (DevTools)
+    if (e.key === 'F12' || code === 123) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('Developer Tools (F12)');
+      return false;
+    }
+
+    // Ctrl+Shift+I / J / C (Inspect Element / Console)
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'i' || k === 'j' || k === 'c' || code === 73 || code === 74 || code === 67)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('Element Inspection (Ctrl+Shift+' + k.toUpperCase() + ')');
+      return false;
+    }
+
+    // Ctrl+S / Cmd+S (Save Page)
+    if ((e.ctrlKey || e.metaKey) && (k === 's' || code === 83)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('Save Page Attempt (Ctrl+S)');
+      return false;
+    }
+  }, true);
+
+  // Disable Right-Click Context Menu with Warning
+  window.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    triggerLicenseAlert('Context Menu / Inspection Attempt');
+    return false;
+  }, true);
+})();
+</script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07080a"><title>GARAA Shield — Intelligence Behind Every Defence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#e5e6ea;--t:#0d0e12;--m:#5b5f6a;--e:cubic-bezier(.2,.75,.2,1);--r:26px}
@@ -520,4 +604,38 @@ async function syncBackendData(){
 }
 addEventListener('load', () => setTimeout(syncBackendData, 100));
 
-addEventListener('hashchange',mode);mode();})();</script></body></html>
+addEventListener('hashchange',mode);mode();})();</script>
+<!-- Security & Licensing Warning Modal (Triggered on Ctrl+U / Inspection) -->
+<div id="garaa-license-modal" style="display:none;position:fixed;inset:0;z-index:99999999;background:rgba(5,7,15,0.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);align-items:center;justify-content:center;padding:20px;font-family:'Outfit',system-ui,-apple-system,sans-serif;">
+  <div style="background:linear-gradient(165deg,#0c101d 0%,#070a14 100%);border:2px solid #ef4444;border-radius:22px;box-shadow:0 0 60px rgba(239,68,68,0.45),inset 0 1px 0 rgba(255,255,255,0.15);max-width:540px;width:100%;padding:32px 28px;color:#f8fafc;position:relative;">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+      <div style="width:52px;height:52px;border-radius:14px;background:rgba(239,68,68,0.15);border:1.5px solid rgba(239,68,68,0.4);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;">
+        ⚠️
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.16em;color:#ef4444;text-transform:uppercase;font-family:'JetBrains Mono',monospace;">PROPRIETARY &bull; LICENSED SYSTEM</div>
+        <h2 style="margin:2px 0 0;font-size:20px;font-weight:900;color:#ffffff;letter-spacing:-0.02em;">ACCESS RESTRICTED</h2>
+      </div>
+    </div>
+    
+    <div style="background:rgba(239,68,68,0.08);border-left:4px solid #ef4444;padding:12px 16px;border-radius:6px;margin-bottom:16px;font-size:13.5px;line-height:1.55;color:#fecaca;">
+      <strong>LEGAL NOTICE:</strong> This website, its user interface, cryptographic algorithms, source assets, and verification infrastructure are <strong>FULLY LICENSED &amp; PROPRIETARY</strong> to GARAA Enterprise Systems.
+      Viewing raw source code, scraping, reverse engineering, or decompilation is strictly prohibited under the Information Technology Act (Sections 43, 66 &amp; 72).
+    </div>
+
+    <div style="background:#05070e;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;margin-bottom:20px;font-size:12px;line-height:1.6;color:#94a3b8;">
+      <div style="color:#f59e0b;font-weight:700;margin-bottom:4px;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px;">
+        <span>🔒</span> SECURITY AUDIT ACTIVE
+      </div>
+      <div>Action Intercepted: <strong id="garaa-warning-reason" style="color:#ffffff;">View Source Attempt (Ctrl+U)</strong></div>
+      <div>Compliance: Information Technology Act, 2000 (Sections 43 &amp; 66)</div>
+      <div>Protection: Tamper Defense &bull; Telemetry Signature Recorded</div>
+    </div>
+
+    <button onclick="document.getElementById('garaa-license-modal').style.display='none'" style="width:100%;padding:14px 20px;background:linear-gradient(135deg,#dc2626 0%,#b91c1c 100%);color:#ffffff;border:none;border-radius:12px;font-weight:800;font-size:14px;letter-spacing:0.06em;cursor:pointer;text-transform:uppercase;box-shadow:0 6px 20px rgba(220,38,38,0.4);transition:transform 0.15s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+      I UNDERSTAND &bull; RETURN TO PLATFORM
+    </button>
+  </div>
+</div>
+
+</body></html>

@@ -1,4 +1,21 @@
 <!--
+================================================================================
+GARAA SECURE VERIFICATION & CYBERSECURITY PLATFORM
+PROPRIETARY, COPYRIGHTED & LICENSED INTELLECTUAL PROPERTY — ALL RIGHTS RESERVED
+--------------------------------------------------------------------------------
+NOTICE: This software platform, including its user interface, algorithms,
+cryptographic verification engines, data structures, and compiled client
+bundles, is strictly proprietary and licensed to GARAA Enterprise Systems.
+
+UNAUTHORIZED VIEWING OF SOURCE CODE, REVERSE ENGINEERING, DECOMPILATION,
+ASSET EXTRACTION, SCRAPING, OR DATA HARVESTING IS STRICTLY PROHIBITED
+UNDER THE INFORMATION TECHNOLOGY ACT, 2000 (SECTIONS 43, 66, 72)
+AND APPLICABLE INTERNATIONAL COPYRIGHT AND INTELLECTUAL PROPERTY LAWS.
+
+SECURITY AUDIT TELEMETRY IS ACTIVELY RECORDED ON ALL ACCESS ATTEMPTS.
+================================================================================
+-->
+<!--
 ========================================================================================================================
 ██████╗  ██████╗ ███╗   ██╗████████╗    ████████╗██████╗ ██╗   ██╗    ████████╗ ██████╗      ██████╗ ██████╗ ██████╗ ██╗   ██╗
 ██╔══██╗██╔═══██╗████╗  ██║╚══██╔══╝    ╚══██╔══╝██╔══██╗╚██╗ ██╔╝    ╚══██╔══╝██╔═══██╗    ██╔════╝██╔═══██╗██╔══██╗╚██╗ ██╔╝
@@ -133,6 +150,73 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+(function() {
+  function triggerLicenseAlert(reason) {
+    var modal = document.getElementById('garaa-license-modal');
+    if (modal) {
+      modal.style.display = 'flex';
+      var r = document.getElementById('garaa-warning-reason');
+      if (r && reason) r.textContent = reason;
+    }
+    console.clear();
+    console.log('%c⚠️ PROPRIETARY & LICENSED PLATFORM ⚠️', 'font-size:20px;font-weight:900;color:#ef4444;background:#05060a;padding:8px 14px;border:2px solid #ef4444;border-radius:6px;');
+    console.warn('CRIVEX / GARAA SECURITY SHIELD: Source inspection and decompilation are prohibited under the IT Act (Sections 43 & 66).');
+  }
+  window.__triggerLicenseAlert = triggerLicenseAlert;
+
+  // Intercept Ctrl+U, F12, Ctrl+Shift+I/J/C, Ctrl+S immediately with capture
+  window.addEventListener('keydown', function(e) {
+    var k = (e.key || '').toLowerCase();
+    var code = e.keyCode || e.which;
+
+    // Ctrl+U or Cmd+U (View Source)
+    if ((e.ctrlKey || e.metaKey) && (k === 'u' || code === 85)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('View Source Attempt (Ctrl+U)');
+      return false;
+    }
+
+    // F12 (DevTools)
+    if (e.key === 'F12' || code === 123) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('Developer Tools (F12)');
+      return false;
+    }
+
+    // Ctrl+Shift+I / J / C (Inspect Element / Console)
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'i' || k === 'j' || k === 'c' || code === 73 || code === 74 || code === 67)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('Element Inspection (Ctrl+Shift+' + k.toUpperCase() + ')');
+      return false;
+    }
+
+    // Ctrl+S / Cmd+S (Save Page)
+    if ((e.ctrlKey || e.metaKey) && (k === 's' || code === 83)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      triggerLicenseAlert('Save Page Attempt (Ctrl+S)');
+      return false;
+    }
+  }, true);
+
+  // Disable Right-Click Context Menu with Warning
+  window.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    triggerLicenseAlert('Context Menu / Inspection Attempt');
+    return false;
+  }, true);
+})();
+</script>
+
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Crivex — Autonomous AI Document Verification & Identity Intelligence</title>
@@ -758,236 +842,28 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   .zl-plans-head p{font-size:clamp(16px,1.6vw,20px);line-height:1.5;color:#475569;margin:0;}
   .zl-plans-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;align-items:stretch;position:relative;overflow:visible;}
   
-    /* ===== GARAA SHIELD Enterprise Light Theme Card (Pixel-Perfect with GARAA) ===== */
+    /* ===== GARAA SHIELD Enterprise Card (Unified with Verify & Screen) ===== */
   .zl-plan-card-shield {
-    position: relative !important;
-    display: flex !important;
-    flex-direction: column !important;
-    text-align: left !important;
-    border-radius: 32px !important;
-    padding: 34px 30px 32px !important;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 244, 255, 0.85) 100%) !important;
-    border: 1.5px solid rgba(210, 215, 240, 0.85) !important;
-    box-shadow: 0 16px 38px -20px rgba(30, 40, 90, 0.1), 0 2px 12px rgba(124, 58, 237, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
-    color: #0b1220 !important;
-    backdrop-filter: blur(18px) !important;
-    -webkit-backdrop-filter: blur(18px) !important;
-    overflow: hidden !important;
-    cursor: pointer !important;
-    user-select: none !important;
-    transition: transform 320ms cubic-bezier(.16, 1, .3, 1),
-                box-shadow 320ms cubic-bezier(.16, 1, .3, 1),
-                border-color 300ms cubic-bezier(.16, 1, .3, 1),
-                background 300ms cubic-bezier(.16, 1, .3, 1) !important;
+    border-color: rgba(192, 132, 252, 0.65) !important;
   }
   .zl-plan-card-shield:hover,
   .zl-plan-card-shield.is-expanded {
-    transform: translateY(-6px) scale(1.02) !important;
-    z-index: 10 !important;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 248, 255, 0.94) 100%) !important;
-    border-color: rgba(147, 51, 234, 0.65) !important;
-    box-shadow: 0 0 45px rgba(255, 255, 255, 0.95),
-                0 24px 60px -15px rgba(147, 51, 234, 0.25),
-                0 10px 25px -5px rgba(99, 102, 241, 0.15),
+    border-color: rgba(147, 51, 234, 0.9) !important;
+    box-shadow: 0 0 50px rgba(255, 255, 255, 0.95),
+                0 24px 60px -15px rgba(147, 51, 234, 0.35),
+                0 10px 25px -5px rgba(99, 102, 241, 0.2),
                 inset 0 1px 0 rgba(255, 255, 255, 1) !important;
   }
-  .zl-plan-card-shield::before {
-    content: "" !important;
-    position: absolute !important;
-    top: 0; left: 0; right: 0 !important;
-    height: 2px !important;
-    background: linear-gradient(90deg, transparent, rgba(147, 51, 234, 0.8), rgba(99, 102, 241, 0.8), transparent) !important;
-    pointer-events: none !important;
-    z-index: 2 !important;
+  .zl-plan-card-shield .zl-plan-micro-icon {
+    background: rgba(245, 243, 255, 0.85);
+    border: 1px solid rgba(221, 214, 254, 0.7);
+    color: #7c3aed;
   }
-  .zl-plan-card-shield::after {
-    content: "" !important;
-    position: absolute !important;
-    inset: 0 !important;
-    border-radius: 32px !important;
-    background: radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.08), transparent 70%) !important;
-    pointer-events: none !important;
-    z-index: 1 !important;
+  .zl-plan-card-shield .zl-plan-badge-soon {
+    background: rgba(124, 58, 237, 0.12);
+    color: #7c3aed;
+    border: 1px solid rgba(124, 58, 237, 0.3);
   }
-  .zl-gs-top {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 12px !important;
-    margin-bottom: 20px !important;
-    position: relative !important;
-    z-index: 3 !important;
-  }
-  .zl-gs-brand {
-    display: flex !important;
-    align-items: center !important;
-    gap: 10px !important;
-  }
-  .zl-gs-iconbox {
-    width: 40px !important;
-    height: 40px !important;
-    border-radius: 12px !important;
-    background: rgba(243, 232, 255, 0.95) !important;
-    border: 1px solid rgba(216, 180, 254, 0.8) !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    box-shadow: 0 2px 8px -2px rgba(109, 40, 217, 0.15) !important;
-    transition: transform 320ms cubic-bezier(.16, 1, .3, 1), background 320ms ease !important;
-  }
-  .zl-plan-card-shield:hover .zl-gs-iconbox,
-  .zl-plan-card-shield.is-expanded .zl-gs-iconbox {
-    transform: scale(1.08) !important;
-    background: #ffffff !important;
-    border-color: rgba(147, 51, 234, 0.8) !important;
-    box-shadow: 0 0 18px rgba(147, 51, 234, 0.25) !important;
-  }
-  .zl-gs-brand-title {
-    font-family: 'JetBrains Mono', monospace, sans-serif !important;
-    font-size: 13px !important;
-    font-weight: 800 !important;
-    letter-spacing: 0.14em !important;
-    color: #0b1220 !important;
-    text-transform: uppercase !important;
-  }
-  .zl-gs-badge-active {
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 6px !important;
-    padding: 5px 12px !important;
-    border-radius: 999px !important;
-    background: rgba(34, 197, 94, 0.12) !important;
-    border: 1px solid rgba(34, 197, 94, 0.35) !important;
-    color: #15803d !important;
-    font-family: 'JetBrains Mono', monospace !important;
-    font-size: 11px !important;
-    font-weight: 800 !important;
-    letter-spacing: 0.08em !important;
-    text-transform: uppercase !important;
-  }
-  .zl-gs-dot {
-    width: 7px !important;
-    height: 7px !important;
-    border-radius: 50% !important;
-    background: #22c55e !important;
-    box-shadow: 0 0 6px #22c55e !important;
-    flex-shrink: 0 !important;
-  }
-  .zl-gs-hero {
-    position: relative !important;
-    z-index: 3 !important;
-  }
-  .zl-gs-hero-title {
-    font-family: 'Sora', sans-serif !important;
-    margin: 0 0 10px !important;
-    font-size: 26px !important;
-    font-weight: 900 !important;
-    letter-spacing: -0.025em !important;
-    line-height: 1.15 !important;
-    color: #0b1220 !important;
-  }
-  .zl-gs-hero-gradient {
-    display: inline-block !important;
-    background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 60%, #9333ea 100%) !important;
-    -webkit-background-clip: text !important;
-    -webkit-text-fill-color: transparent !important;
-    font-weight: 900 !important;
-  }
-  .zl-gs-tagline {
-    font-family: 'Sora', sans-serif !important;
-    font-size: 14.5px !important;
-    font-weight: 800 !important;
-    color: #0b1220 !important;
-    margin-bottom: 6px !important;
-    letter-spacing: -0.01em !important;
-  }
-  .zl-gs-desc {
-    font-size: 13.5px !important;
-    line-height: 1.55 !important;
-    color: #334155 !important;
-    font-weight: 600 !important;
-    margin: 0 0 18px !important;
-  }
-  .zl-gs-features-bar {
-    display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
-    gap: 4px !important;
-    background: rgba(241, 245, 249, 0.9) !important;
-    border: 1.5px solid rgba(226, 232, 240, 0.95) !important;
-    border-radius: 16px !important;
-    padding: 12px 6px !important;
-    margin-bottom: 20px !important;
-    backdrop-filter: blur(8px) !important;
-    position: relative !important;
-    z-index: 3 !important;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-  }
-  .zl-gs-feat-item {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    text-align: center !important;
-    gap: 4px !important;
-    padding: 2px 2px !important;
-  }
-  .zl-gs-feat-item:not(:last-child) {
-    border-right: 1px solid rgba(203, 213, 225, 0.75) !important;
-  }
-  .zl-gs-feat-icon {
-    width: 20px !important;
-    height: 20px !important;
-    color: #6d28d9 !important;
-  }
-  .zl-gs-feat-label {
-    font-size: 11px !important;
-    font-weight: 800 !important;
-    color: #0b1220 !important;
-    line-height: 1.25 !important;
-    margin-top: 3px !important;
-  }
-  .zl-gs-btn-launch {
-    width: 100% !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 8px !important;
-    padding: 13px 24px !important;
-    border-radius: 9999px !important;
-    background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 50%, #6d28d9 100%) !important;
-    color: #ffffff !important;
-    font-family: 'Sora', sans-serif !important;
-    font-size: 14px !important;
-    font-weight: 800 !important;
-    letter-spacing: 0.04em !important;
-    border: 1px solid rgba(255, 255, 255, 0.25) !important;
-    box-shadow: 0 8px 22px -4px rgba(79, 70, 229, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
-    cursor: pointer !important;
-    text-decoration: none !important;
-    position: relative !important;
-    z-index: 3 !important;
-    transition: all 0.25s ease !important;
-  }
-  .zl-gs-btn-launch:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 12px 28px -4px rgba(109, 40, 217, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
-  }
-  .zl-gs-footer {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 6px !important;
-    margin-top: 12px !important;
-    font-size: 11.5px !important;
-    color: #475569 !important;
-    font-weight: 700 !important;
-    position: relative !important;
-    z-index: 3 !important;
-  }
-  .zl-gs-sparkle {
-    color: #6d28d9 !important;
-    font-size: 13px !important;
-  }
-
   .zl-plan-card{
     position:relative;
     display:flex;
@@ -1438,64 +1314,7 @@ body.zx-app #zsd-open{display:block}
 </style>
 
 <!-- Crivex Core Security & Anti-Inspection Shield -->
-<script>
-window.CRIVEX_API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? '' : 'https://crivex-api.onrender.com';
-(function(){
-  function triggerShieldAlert() {
-    var modal = document.getElementById('crivex-shield-modal');
-    if (modal) {
-      modal.style.display = 'flex';
-    }
-    console.log('%c🚨 DONT TRY TO COPY OR DOWNLOAD ANYTHING 🚨', 'font-size:22px;font-weight:900;color:#ef4444;background:#05060a;padding:10px 16px;border:2px solid #ef4444;border-radius:6px;');
-    console.warn('⚠️ CRIVEX ANTI-INSPECTION DEFENSE SHIELD: Inspection attempts and client fingerprints are monitored and logged.');
-    console.warn('⚠️ 100 CANARY HONEYPOT PASSWORDS ARMED: Using any honeypot credential triggers immediate IP blacklisting.');
-  }
 
-  // Prevent right-click context menu
-  document.addEventListener('contextmenu', function(e) {
-    e.preventDefault();
-    triggerShieldAlert();
-    return false;
-  }, { capture: true });
-
-  // Prevent Ctrl+U, F12, Ctrl+Shift+I/J/C, Ctrl+S
-  document.addEventListener('keydown', function(e) {
-    var k = (e.key || '').toLowerCase();
-    
-    // Ctrl+U or Cmd+U (View Source)
-    if ((e.ctrlKey || e.metaKey) && k === 'u') {
-      e.preventDefault();
-      e.stopPropagation();
-      triggerShieldAlert();
-      return false;
-    }
-    
-    // F12 (DevTools)
-    if (e.key === 'F12' || e.keyCode === 123) {
-      e.preventDefault();
-      e.stopPropagation();
-      triggerShieldAlert();
-      return false;
-    }
-    
-    // Ctrl+Shift+I / J / C (Inspect / Console)
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'i' || k === 'j' || k === 'c')) {
-      e.preventDefault();
-      e.stopPropagation();
-      triggerShieldAlert();
-      return false;
-    }
-    
-    // Ctrl+S (Save Page)
-    if ((e.ctrlKey || e.metaKey) && k === 's') {
-      e.preventDefault();
-      e.stopPropagation();
-      triggerShieldAlert();
-      return false;
-    }
-  }, { capture: true });
-})();
-</script>
 </head>
 <body class="bg-[#05060a] matte-ui">
 <div id="google_translate_element" aria-hidden="true"></div>
@@ -1504,130 +1323,39 @@ window.CRIVEX_API_URL = (window.location.hostname === 'localhost' || window.loca
 
 <script src="./crivex.min.js" defer></script>
 
-<!-- Security & Honeypot Warning Modal (Triggered on Ctrl+U / Inspection) -->
-<div id="crivex-shield-modal" style="display:none;position:fixed;inset:0;z-index:9999999;background:rgba(5,6,10,0.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#0c101c;border:2px solid #ef4444;border-radius:14px;box-shadow:0 0 50px rgba(239,68,68,0.4),inset 0 0 20px rgba(239,68,68,0.15);max-width:560px;width:100%;padding:24px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;position:relative;">
-    <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-      <span style="font-size:32px;line-height:1;">🚨</span>
+
+<!-- Security & Licensing Warning Modal (Triggered on Ctrl+U / Inspection) -->
+<div id="garaa-license-modal" style="display:none;position:fixed;inset:0;z-index:99999999;background:rgba(5,7,15,0.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);align-items:center;justify-content:center;padding:20px;font-family:'Outfit',system-ui,-apple-system,sans-serif;">
+  <div style="background:linear-gradient(165deg,#0c101d 0%,#070a14 100%);border:2px solid #ef4444;border-radius:22px;box-shadow:0 0 60px rgba(239,68,68,0.45),inset 0 1px 0 rgba(255,255,255,0.15);max-width:540px;width:100%;padding:32px 28px;color:#f8fafc;position:relative;">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+      <div style="width:52px;height:52px;border-radius:14px;background:rgba(239,68,68,0.15);border:1.5px solid rgba(239,68,68,0.4);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;">
+        ⚠️
+      </div>
       <div>
-        <h2 style="margin:0;font-size:18px;font-weight:900;letter-spacing:0.04em;color:#ef4444;text-transform:uppercase;">DONT TRY TO COPY OR DOWNLOAD ANYTHING</h2>
-        <p style="margin:4px 0 0;font-size:11px;color:#94a3b8;letter-spacing:0.12em;font-weight:700;text-transform:uppercase;">CRIVEX SECURITY SHIELD &bull; ANTI-TAMPER ACTIVE</p>
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.16em;color:#ef4444;text-transform:uppercase;font-family:'JetBrains Mono',monospace;">PROPRIETARY &bull; LICENSED SYSTEM</div>
+        <h2 style="margin:2px 0 0;font-size:20px;font-weight:900;color:#ffffff;letter-spacing:-0.02em;">ACCESS RESTRICTED</h2>
       </div>
     </div>
-    <div style="background:rgba(239,68,68,0.1);border-left:4px solid #ef4444;padding:10px 14px;border-radius:4px;margin-bottom:14px;font-size:13px;line-height:1.5;color:#fecaca;">
-      <strong>WARNING:</strong> Unauthorized view-source inspection, downloading, reverse engineering, or asset scraping is strictly prohibited under the Information Technology Act (Sections 43 &amp; 66).
-      Your IP address and client signature have been recorded.
+    
+    <div style="background:rgba(239,68,68,0.08);border-left:4px solid #ef4444;padding:12px 16px;border-radius:6px;margin-bottom:16px;font-size:13.5px;line-height:1.55;color:#fecaca;">
+      <strong>LEGAL NOTICE:</strong> This website, its user interface, cryptographic algorithms, source assets, and verification infrastructure are <strong>FULLY LICENSED &amp; PROPRIETARY</strong> to GARAA Enterprise Systems.
+      Viewing raw source code, scraping, reverse engineering, or decompilation is strictly prohibited under the Information Technology Act (Sections 43, 66 &amp; 72).
     </div>
-    <div style="margin-bottom:8px;font-size:11px;font-weight:700;color:#f59e0b;letter-spacing:0.08em;text-transform:uppercase;">
-      ⚠️ ACTIVE CANARY HONEYPOT MATRIX (100 DECOY PASSWORDS LOADED)
+
+    <div style="background:#05070e;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;margin-bottom:20px;font-size:12px;line-height:1.6;color:#94a3b8;">
+      <div style="color:#f59e0b;font-weight:700;margin-bottom:4px;font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px;">
+        <span>🔒</span> SECURITY AUDIT ACTIVE
+      </div>
+      <div>Action Intercepted: <strong id="garaa-warning-reason" style="color:#ffffff;">View Source Attempt (Ctrl+U)</strong></div>
+      <div>Compliance: Information Technology Act, 2000 (Sections 43 &amp; 66)</div>
+      <div>Protection: Tamper Defense &bull; Telemetry Signature Recorded</div>
     </div>
-    <div style="background:#05070f;border:1px solid #1e293b;border-radius:8px;padding:10px 12px;max-height:150px;overflow-y:auto;font-family:'Courier New',Courier,monospace;font-size:11px;color:#94a3b8;line-height:1.6;">
-      <div style="color:#ef4444;font-weight:bold;margin-bottom:4px;">[DECEPTION ENGINE ARMED &bull; TOKENS LINKED TO INTRUSION ALARMS]</div>
-      <div><span style="color:#f59e0b;">[CANARY-001]</span> <span style="color:#94a3b8;">admin_master_001</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#3C8859$1083!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-002]</span> <span style="color:#94a3b8;">root_sentinel_002</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#3CA1BF$1166!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-003]</span> <span style="color:#94a3b8;">uidai_gateway_003</span> &bull; <span style="color:#ef4444;">Vlt_K3y#3CBB25$1249!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-004]</span> <span style="color:#94a3b8;">biometric_face_004</span> &bull; <span style="color:#ef4444;">N0d3_Auth#3CD48B$1332!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-005]</span> <span style="color:#94a3b8;">super_bastion_005</span> &bull; <span style="color:#ef4444;">Trp_Grd#3CEDF1$1415!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-006]</span> <span style="color:#94a3b8;">debug_bypass_006</span> &bull; <span style="color:#ef4444;">Hny_P0t#3D0757$1498!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-007]</span> <span style="color:#94a3b8;">audit_auditor_007</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#3D20BD$1581!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-008]</span> <span style="color:#94a3b8;">render_deployer_008</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#3D3A23$1664!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-009]</span> <span style="color:#94a3b8;">supabase_pooler_009</span> &bull; <span style="color:#ef4444;">Sntnl_X#3D5389$1747!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-010]</span> <span style="color:#94a3b8;">voter_epic_010</span> &bull; <span style="color:#ef4444;">Cym_Shld#3D6CEF$1830!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-011]</span> <span style="color:#94a3b8;">pan_nsdl_bridge_011</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#3D8655$1913!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-012]</span> <span style="color:#94a3b8;">passport_icao_012</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#3D9FBB$1996!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-013]</span> <span style="color:#94a3b8;">dl_sarathi_013</span> &bull; <span style="color:#ef4444;">Vlt_K3y#3DB922$2079!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-014]</span> <span style="color:#94a3b8;">blockchain_ledger_014</span> &bull; <span style="color:#ef4444;">N0d3_Auth#3DD288$2162!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-015]</span> <span style="color:#94a3b8;">jwt_signer_015</span> &bull; <span style="color:#ef4444;">Trp_Grd#3DEBEE$2245!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-016]</span> <span style="color:#94a3b8;">crypto_vault_016</span> &bull; <span style="color:#ef4444;">Hny_P0t#3E0554$2328!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-017]</span> <span style="color:#94a3b8;">sentinel_ids_017</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#3E1EBA$2411!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-018]</span> <span style="color:#94a3b8;">zero_trust_node_018</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#3E3820$2494!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-019]</span> <span style="color:#94a3b8;">oauth_token_svc_019</span> &bull; <span style="color:#ef4444;">Sntnl_X#3E5186$2577!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-020]</span> <span style="color:#94a3b8;">canary_guard_020</span> &bull; <span style="color:#ef4444;">Cym_Shld#3E6AEC$2660!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-021]</span> <span style="color:#94a3b8;">forensics_agent_021</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#3E8452$2743!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-022]</span> <span style="color:#94a3b8;">tamper_detector_022</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#3E9DB8$2826!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-023]</span> <span style="color:#94a3b8;">zkp_verifier_023</span> &bull; <span style="color:#ef4444;">Vlt_K3y#3EB71E$2909!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-024]</span> <span style="color:#94a3b8;">cloud_firewall_024</span> &bull; <span style="color:#ef4444;">N0d3_Auth#3ED084$2992!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-025]</span> <span style="color:#94a3b8;">secret_manager_025</span> &bull; <span style="color:#ef4444;">Trp_Grd#3EE9EA$3075!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-026]</span> <span style="color:#94a3b8;">admin_master_026</span> &bull; <span style="color:#ef4444;">Hny_P0t#3F0350$3158!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-027]</span> <span style="color:#94a3b8;">root_sentinel_027</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#3F1CB6$3241!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-028]</span> <span style="color:#94a3b8;">uidai_gateway_028</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#3F361C$3324!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-029]</span> <span style="color:#94a3b8;">biometric_face_029</span> &bull; <span style="color:#ef4444;">Sntnl_X#3F4F82$3407!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-030]</span> <span style="color:#94a3b8;">super_bastion_030</span> &bull; <span style="color:#ef4444;">Cym_Shld#3F68E8$3490!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-031]</span> <span style="color:#94a3b8;">debug_bypass_031</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#3F824E$3573!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-032]</span> <span style="color:#94a3b8;">audit_auditor_032</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#3F9BB4$3656!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-033]</span> <span style="color:#94a3b8;">render_deployer_033</span> &bull; <span style="color:#ef4444;">Vlt_K3y#3FB51B$3739!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-034]</span> <span style="color:#94a3b8;">supabase_pooler_034</span> &bull; <span style="color:#ef4444;">N0d3_Auth#3FCE81$3822!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-035]</span> <span style="color:#94a3b8;">voter_epic_035</span> &bull; <span style="color:#ef4444;">Trp_Grd#3FE7E7$3905!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-036]</span> <span style="color:#94a3b8;">pan_nsdl_bridge_036</span> &bull; <span style="color:#ef4444;">Hny_P0t#40014D$3988!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-037]</span> <span style="color:#94a3b8;">passport_icao_037</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#401AB3$4071!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-038]</span> <span style="color:#94a3b8;">dl_sarathi_038</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#403419$4154!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-039]</span> <span style="color:#94a3b8;">blockchain_ledger_039</span> &bull; <span style="color:#ef4444;">Sntnl_X#404D7F$4237!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-040]</span> <span style="color:#94a3b8;">jwt_signer_040</span> &bull; <span style="color:#ef4444;">Cym_Shld#4066E5$4320!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-041]</span> <span style="color:#94a3b8;">crypto_vault_041</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#40804B$4403!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-042]</span> <span style="color:#94a3b8;">sentinel_ids_042</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#4099B1$4486!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-043]</span> <span style="color:#94a3b8;">zero_trust_node_043</span> &bull; <span style="color:#ef4444;">Vlt_K3y#40B317$4569!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-044]</span> <span style="color:#94a3b8;">oauth_token_svc_044</span> &bull; <span style="color:#ef4444;">N0d3_Auth#40CC7D$4652!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-045]</span> <span style="color:#94a3b8;">canary_guard_045</span> &bull; <span style="color:#ef4444;">Trp_Grd#40E5E3$4735!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-046]</span> <span style="color:#94a3b8;">forensics_agent_046</span> &bull; <span style="color:#ef4444;">Hny_P0t#40FF49$4818!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-047]</span> <span style="color:#94a3b8;">tamper_detector_047</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#4118AF$4901!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-048]</span> <span style="color:#94a3b8;">zkp_verifier_048</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#413215$4984!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-049]</span> <span style="color:#94a3b8;">cloud_firewall_049</span> &bull; <span style="color:#ef4444;">Sntnl_X#414B7B$5067!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-050]</span> <span style="color:#94a3b8;">secret_manager_050</span> &bull; <span style="color:#ef4444;">Cym_Shld#4164E1$5150!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-051]</span> <span style="color:#94a3b8;">admin_master_051</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#417E47$5233!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-052]</span> <span style="color:#94a3b8;">root_sentinel_052</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#4197AE$5316!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-053]</span> <span style="color:#94a3b8;">uidai_gateway_053</span> &bull; <span style="color:#ef4444;">Vlt_K3y#41B114$5399!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-054]</span> <span style="color:#94a3b8;">biometric_face_054</span> &bull; <span style="color:#ef4444;">N0d3_Auth#41CA7A$5482!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-055]</span> <span style="color:#94a3b8;">super_bastion_055</span> &bull; <span style="color:#ef4444;">Trp_Grd#41E3E0$5565!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-056]</span> <span style="color:#94a3b8;">debug_bypass_056</span> &bull; <span style="color:#ef4444;">Hny_P0t#41FD46$5648!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-057]</span> <span style="color:#94a3b8;">audit_auditor_057</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#4216AC$5731!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-058]</span> <span style="color:#94a3b8;">render_deployer_058</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#423012$5814!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-059]</span> <span style="color:#94a3b8;">supabase_pooler_059</span> &bull; <span style="color:#ef4444;">Sntnl_X#424978$5897!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-060]</span> <span style="color:#94a3b8;">voter_epic_060</span> &bull; <span style="color:#ef4444;">Cym_Shld#4262DE$5980!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-061]</span> <span style="color:#94a3b8;">pan_nsdl_bridge_061</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#427C44$6063!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-062]</span> <span style="color:#94a3b8;">passport_icao_062</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#4295AA$6146!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-063]</span> <span style="color:#94a3b8;">dl_sarathi_063</span> &bull; <span style="color:#ef4444;">Vlt_K3y#42AF10$6229!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-064]</span> <span style="color:#94a3b8;">blockchain_ledger_064</span> &bull; <span style="color:#ef4444;">N0d3_Auth#42C876$6312!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-065]</span> <span style="color:#94a3b8;">jwt_signer_065</span> &bull; <span style="color:#ef4444;">Trp_Grd#42E1DC$6395!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-066]</span> <span style="color:#94a3b8;">crypto_vault_066</span> &bull; <span style="color:#ef4444;">Hny_P0t#42FB42$6478!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-067]</span> <span style="color:#94a3b8;">sentinel_ids_067</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#4314A8$6561!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-068]</span> <span style="color:#94a3b8;">zero_trust_node_068</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#432E0E$6644!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-069]</span> <span style="color:#94a3b8;">oauth_token_svc_069</span> &bull; <span style="color:#ef4444;">Sntnl_X#434774$6727!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-070]</span> <span style="color:#94a3b8;">canary_guard_070</span> &bull; <span style="color:#ef4444;">Cym_Shld#4360DA$6810!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-071]</span> <span style="color:#94a3b8;">forensics_agent_071</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#437A40$6893!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-072]</span> <span style="color:#94a3b8;">tamper_detector_072</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#4393A7$6976!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-073]</span> <span style="color:#94a3b8;">zkp_verifier_073</span> &bull; <span style="color:#ef4444;">Vlt_K3y#43AD0D$7059!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-074]</span> <span style="color:#94a3b8;">cloud_firewall_074</span> &bull; <span style="color:#ef4444;">N0d3_Auth#43C673$7142!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-075]</span> <span style="color:#94a3b8;">secret_manager_075</span> &bull; <span style="color:#ef4444;">Trp_Grd#43DFD9$7225!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-076]</span> <span style="color:#94a3b8;">admin_master_076</span> &bull; <span style="color:#ef4444;">Hny_P0t#43F93F$7308!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-077]</span> <span style="color:#94a3b8;">root_sentinel_077</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#4412A5$7391!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-078]</span> <span style="color:#94a3b8;">uidai_gateway_078</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#442C0B$7474!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-079]</span> <span style="color:#94a3b8;">biometric_face_079</span> &bull; <span style="color:#ef4444;">Sntnl_X#444571$7557!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-080]</span> <span style="color:#94a3b8;">super_bastion_080</span> &bull; <span style="color:#ef4444;">Cym_Shld#445ED7$7640!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-081]</span> <span style="color:#94a3b8;">debug_bypass_081</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#44783D$7723!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-082]</span> <span style="color:#94a3b8;">audit_auditor_082</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#4491A3$7806!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-083]</span> <span style="color:#94a3b8;">render_deployer_083</span> &bull; <span style="color:#ef4444;">Vlt_K3y#44AB09$7889!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-084]</span> <span style="color:#94a3b8;">supabase_pooler_084</span> &bull; <span style="color:#ef4444;">N0d3_Auth#44C46F$7972!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-085]</span> <span style="color:#94a3b8;">voter_epic_085</span> &bull; <span style="color:#ef4444;">Trp_Grd#44DDD5$8055!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-086]</span> <span style="color:#94a3b8;">pan_nsdl_bridge_086</span> &bull; <span style="color:#ef4444;">Hny_P0t#44F73B$8138!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-087]</span> <span style="color:#94a3b8;">passport_icao_087</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#4510A1$8221!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-088]</span> <span style="color:#94a3b8;">dl_sarathi_088</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#452A07$8304!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-089]</span> <span style="color:#94a3b8;">blockchain_ledger_089</span> &bull; <span style="color:#ef4444;">Sntnl_X#45436D$8387!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-090]</span> <span style="color:#94a3b8;">jwt_signer_090</span> &bull; <span style="color:#ef4444;">Cym_Shld#455CD3$8470!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-091]</span> <span style="color:#94a3b8;">crypto_vault_091</span> &bull; <span style="color:#ef4444;">GrA_M4st3r#457639$8553!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-092]</span> <span style="color:#94a3b8;">sentinel_ids_092</span> &bull; <span style="color:#ef4444;">Crx_S3cur3#458FA0$8636!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-093]</span> <span style="color:#94a3b8;">zero_trust_node_093</span> &bull; <span style="color:#ef4444;">Vlt_K3y#45A906$8719!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-094]</span> <span style="color:#94a3b8;">oauth_token_svc_094</span> &bull; <span style="color:#ef4444;">N0d3_Auth#45C26C$8802!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-095]</span> <span style="color:#94a3b8;">canary_guard_095</span> &bull; <span style="color:#ef4444;">Trp_Grd#45DBD2$8885!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-096]</span> <span style="color:#94a3b8;">forensics_agent_096</span> &bull; <span style="color:#ef4444;">Hny_P0t#45F538$8968!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-097]</span> <span style="color:#94a3b8;">tamper_detector_097</span> &bull; <span style="color:#ef4444;">K9x_Pr0t#460E9E$9051!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-098]</span> <span style="color:#94a3b8;">zkp_verifier_098</span> &bull; <span style="color:#ef4444;">Z3r0_Trst#462804$9134!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-099]</span> <span style="color:#94a3b8;">cloud_firewall_099</span> &bull; <span style="color:#ef4444;">Sntnl_X#46416A$9217!Canary</span></div>
-<div><span style="color:#f59e0b;">[CANARY-100]</span> <span style="color:#94a3b8;">secret_manager_100</span> &bull; <span style="color:#ef4444;">Cym_Shld#465AD0$9300!Canary</span></div>
-    </div>
-    <button onclick="document.getElementById('crivex-shield-modal').style.display='none'" style="margin-top:18px;width:100%;padding:12px;background:#ef4444;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:13px;letter-spacing:0.08em;cursor:pointer;text-transform:uppercase;transition:all 0.2s;" onmouseover="this.style.background='#dc2626'" onmouseout="this.style.background='#ef4444'">
+
+    <button onclick="document.getElementById('garaa-license-modal').style.display='none'" style="width:100%;padding:14px 20px;background:linear-gradient(135deg,#dc2626 0%,#b91c1c 100%);color:#ffffff;border:none;border-radius:12px;font-weight:800;font-size:14px;letter-spacing:0.06em;cursor:pointer;text-transform:uppercase;box-shadow:0 6px 20px rgba(220,38,38,0.4);transition:transform 0.15s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
       I UNDERSTAND &bull; RETURN TO PLATFORM
     </button>
   </div>
 </div>
+
 </body>
 </html>
