@@ -473,6 +473,233 @@ export class ShieldService {
   }
 
   /**
+   * Parse Raw Security Logs (Syslog, Linux Auth, Nginx/Apache Combined, Sudo, JSON)
+   * into Normalized Shield Security Events
+   */
+  parseRawLogs(rawText: string, defaultHost = 'server-01', defaultSource = 'Log Ingestion'): ShieldEventInput[] {
+    if (!rawText || typeof rawText !== 'string') return [];
+    const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const events: ShieldEventInput[] = [];
+
+    for (const line of lines) {
+      // 1. Try JSON parsing
+      if (line.startsWith('{') && line.endsWith('}')) {
+        try {
+          const obj = JSON.parse(line);
+          const ip = obj.ip || obj.src_ip || obj.sourceIPAddress || obj.client_ip || obj.source_ip || '127.0.0.1';
+          const host = obj.host || obj.hostname || obj.instanceId || defaultHost;
+          const user = obj.user || obj.username || obj.userName || obj.actor || '-';
+          const msg = obj.message || obj.msg || obj.eventName || obj.summary || line.substring(0, 200);
+          const ts = obj.timestamp || obj.eventTime || obj.time || new Date().toISOString();
+          let sev: ShieldSeverity = 'Low';
+          let type = obj.type || obj.eventType || 'Application Event';
+
+          const lower = line.toLowerCase();
+          if (lower.includes('critical') || lower.includes('exploit') || lower.includes('malware') || lower.includes('c2')) {
+            sev = 'Critical';
+          } else if (lower.includes('root') || lower.includes('admin') || lower.includes('unauthorized') || lower.includes('injection')) {
+            sev = 'High';
+          } else if (lower.includes('error') || lower.includes('denied') || lower.includes('failed') || lower.includes('block')) {
+            sev = 'Medium';
+          }
+
+          events.push({
+            type,
+            sev,
+            src: obj.source || obj.eventSource || defaultSource,
+            ip,
+            host,
+            user,
+            msg,
+            ts,
+            metadata: { raw: line, parsed: obj }
+          });
+          continue;
+        } catch {
+          // Fall through to regex
+        }
+      }
+
+      // 2. Syslog / Linux Auth Log (/var/log/auth.log)
+      const sshFailMatch = line.match(/(?:([A-Za-z]{3}\s+\d+\s+[\d:]+)\s+)?([^\s:]+)?\s*sshd\[\d+\]:\s*Failed password for (?:invalid user\s+)?(\S+)\s+from\s+(\d+\.\d+\.\d+\.\d+)\s+port\s+(\d+)/i);
+      if (sshFailMatch) {
+        const [, tsStr, host, user, ip, port] = sshFailMatch;
+        events.push({
+          type: 'Failed login',
+          sev: 'Medium',
+          src: 'SSH Auth (/var/log/auth.log)',
+          ip,
+          host: host || defaultHost,
+          user: user || 'root',
+          msg: `Failed SSH authentication for ${user} from ${ip}:${port}`,
+          ts: tsStr ? new Date(`${tsStr} ${new Date().getFullYear()}`).toISOString() : new Date().toISOString(),
+          metadata: { raw: line, protocol: 'SSH2', port: parseInt(port, 10) }
+        });
+        continue;
+      }
+
+      const sshSuccessMatch = line.match(/(?:([A-Za-z]{3}\s+\d+\s+[\d:]+)\s+)?([^\s:]+)?\s*sshd\[\d+\]:\s*Accepted\s+(?:password|publickey)\s+for\s+(\S+)\s+from\s+(\d+\.\d+\.\d+\.\d+)\s+port\s+(\d+)/i);
+      if (sshSuccessMatch) {
+        const [, tsStr, host, user, ip, port] = sshSuccessMatch;
+        events.push({
+          type: 'Login success',
+          sev: 'Low',
+          src: 'SSH Auth (/var/log/auth.log)',
+          ip,
+          host: host || defaultHost,
+          user: user || 'svc-deploy',
+          msg: `Accepted SSH login for ${user} from ${ip}:${port}`,
+          ts: tsStr ? new Date(`${tsStr} ${new Date().getFullYear()}`).toISOString() : new Date().toISOString(),
+          metadata: { raw: line, protocol: 'SSH2', port: parseInt(port, 10) }
+        });
+        continue;
+      }
+
+      const sudoMatch = line.match(/(?:([A-Za-z]{3}\s+\d+\s+[\d:]+)\s+)?([^\s:]+)?\s*sudo:\s*(\S+)\s*:\s*TTY=[^;]*;\s*PWD=[^;]*;\s*USER=(\S+)\s*;\s*COMMAND=(.*)/i);
+      if (sudoMatch) {
+        const [, tsStr, host, caller, targetUser, command] = sudoMatch;
+        const isHighSev = targetUser.toLowerCase() === 'root' || command.includes('/bin/bash') || command.includes('/bin/sh') || command.includes('chmod');
+        events.push({
+          type: 'Privilege escalation',
+          sev: isHighSev ? 'Critical' : 'High',
+          src: 'Linux Sudo Audit',
+          ip: '127.0.0.1',
+          host: host || defaultHost,
+          user: caller,
+          msg: `User '${caller}' elevated privileges to '${targetUser}' executing: ${command.trim()}`,
+          ts: tsStr ? new Date(`${tsStr} ${new Date().getFullYear()}`).toISOString() : new Date().toISOString(),
+          metadata: { raw: line, caller, targetUser, command: command.trim() }
+        });
+        continue;
+      }
+
+      // 3. Web Access Logs (Nginx / Apache Combined / Common Log Format)
+      const webMatch = line.match(/^(\d+\.\d+\.\d+\.\d+)\s+\S+\s+(\S+)\s+\[([^\]]+)\]\s+"([A-Z]+)\s+([^\s"]+)(?:\s+HTTP\/[\d.]+)"\s+(\d{3})\s+(\d+|-)(?:\s+"([^"]*)"\s+"([^"]*)")?/i);
+      if (webMatch) {
+        const [, ip, rawUser, tsStr, method, uri, statusCode, bytes, referer, userAgent] = webMatch;
+        let decodedUri = uri;
+        try { decodedUri = decodeURIComponent(uri.replace(/\+/g, ' ')); } catch {}
+        const user = rawUser !== '-' ? rawUser : '-';
+
+        let sev: ShieldSeverity = 'Low';
+        let type = 'HTTP Request';
+        let msg = `${method} ${uri} (${statusCode})`;
+
+        const sqliPattern = /(UNION\s+SELECT|'(\s*OR\s*|\s*AND\s*)'1'='1|--|INFORMATION_SCHEMA|SLEEP\s*\(|BENCHMARK\s*\(|DROP\s+TABLE|INSERT\s+INTO)/i;
+        const xssPattern = /(<script|%3Cscript|javascript:|onerror=|onload=|alert\s*\(|document\.cookie)/i;
+        const traversalPattern = /(\.\.[\/\\]|\/etc\/passwd|\/etc\/shadow|win\.ini|boot\.ini)/i;
+        const scannerPattern = /(sqlmap|nikto|nmap|masscan|dirbuster|acunetix|gobuster)/i;
+
+        if (sqliPattern.test(decodedUri) || sqliPattern.test(uri)) {
+          type = 'SQL injection attempt';
+          sev = 'Critical';
+          msg = `SQL Injection signature detected in ${method} URI: ${decodedUri.substring(0, 100)}`;
+        } else if (traversalPattern.test(decodedUri) || traversalPattern.test(uri)) {
+          type = 'Directory traversal';
+          sev = 'High';
+          msg = `Path traversal signature detected in ${method} URI: ${decodedUri.substring(0, 100)}`;
+        } else if (xssPattern.test(decodedUri) || xssPattern.test(uri)) {
+          type = 'Cross-site scripting (XSS)';
+          sev = 'High';
+          msg = `XSS payload detected in ${method} URI: ${decodedUri.substring(0, 100)}`;
+        } else if (userAgent && scannerPattern.test(userAgent)) {
+          type = 'Network probe';
+          sev = 'Medium';
+          msg = `Automated vulnerability scanner identified: ${userAgent}`;
+        } else if (parseInt(statusCode, 10) >= 500) {
+          type = 'Application error';
+          sev = 'Medium';
+          msg = `Server HTTP ${statusCode} Internal Error for ${method} ${uri}`;
+        } else if (parseInt(statusCode, 10) === 401 || parseInt(statusCode, 10) === 403) {
+          type = 'Policy drift';
+          sev = 'Low';
+          msg = `Access Denied (${statusCode}) on ${uri}`;
+        }
+
+        events.push({
+          type,
+          sev,
+          src: 'Web Server (Nginx/Apache)',
+          ip,
+          host: defaultHost,
+          user,
+          msg,
+          ts: tsStr ? new Date(tsStr.replace(':', ' ')).toISOString() : new Date().toISOString(),
+          metadata: { raw: line, method, uri, statusCode: parseInt(statusCode, 10), userAgent }
+        });
+        continue;
+      }
+
+      // 4. Generic Fallback Parser
+      const ipMatch = line.match(/\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/);
+      const ip = ipMatch ? ipMatch[1] : '127.0.0.1';
+      let sev: ShieldSeverity = 'Low';
+      let type = 'Security Log';
+      const lower = line.toLowerCase();
+
+      if (lower.includes('critical') || lower.includes('exploit') || lower.includes('malware') || lower.includes('breach')) {
+        sev = 'Critical';
+        type = 'Malicious Activity';
+      } else if (lower.includes('warning') || lower.includes('unauthorized') || lower.includes('denied') || lower.includes('violation')) {
+        sev = 'High';
+        type = 'Policy Violation';
+      } else if (lower.includes('failed') || lower.includes('invalid') || lower.includes('probe') || lower.includes('scan')) {
+        sev = 'Medium';
+        type = 'Suspicious Login';
+      }
+
+      events.push({
+        type,
+        sev,
+        src: defaultSource,
+        ip,
+        host: defaultHost,
+        user: '-',
+        msg: line.substring(0, 200),
+        ts: new Date().toISOString(),
+        metadata: { raw: line }
+      });
+    }
+
+    // 5. Correlation & Brute-Force Aggregation
+    const failedIps: Record<string, number> = {};
+    for (const ev of events) {
+      if (ev.type === 'Failed login') {
+        failedIps[ev.ip] = (failedIps[ev.ip] || 0) + 1;
+      }
+    }
+
+    for (const [ip, count] of Object.entries(failedIps)) {
+      if (count >= 3) {
+        events.unshift({
+          type: 'Brute force login',
+          sev: count >= 5 ? 'Critical' : 'High',
+          src: 'GARAA Correlation Engine',
+          ip,
+          host: defaultHost,
+          user: 'Multiple',
+          msg: `Correlated ${count} consecutive failed login attempts originating from source IP ${ip}`,
+          ts: new Date().toISOString(),
+          metadata: { correlatedCount: count, rootIp: ip }
+        });
+      }
+    }
+
+    return events;
+  }
+
+  /**
+   * Ingest and Analyze Raw Unstructured Logs
+   */
+  async ingestRawLogs(organizationId: string | undefined, rawLogs: string, defaultHost = 'server-01', defaultSource = 'Raw Log Ingestion') {
+    const events = this.parseRawLogs(rawLogs, defaultHost, defaultSource);
+    if (!events.length) {
+      throw new Error('No valid security events could be parsed from the provided log content.');
+    }
+    return this.ingestEvents(organizationId, events);
+  }
+
+  /**
    * Searchable Security Logs with Filters, Date-Range, and Sorting
    */
   async getLogs(params: {

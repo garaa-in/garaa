@@ -80,6 +80,42 @@ shieldRouter.post('/events', verifyApiKeyOrAllowSession, async (req: Request, re
 });
 
 /**
+ * 2b. Raw Unstructured Log Ingestion API
+ * POST /api/v1/shield/logs/raw
+ * POST /api/v1/shield/logs/upload
+ */
+const rawLogHandler = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    let rawText = '';
+    if (typeof req.body === 'string') {
+      rawText = req.body;
+    } else if (req.body && typeof req.body === 'object') {
+      rawText = req.body.rawLogs || req.body.logs || req.body.content || '';
+    }
+
+    if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {
+      res.status(400).json({
+        success: false,
+        error: "Body must contain raw log text (e.g., auth.log, nginx access.log, syslog, or JSON lines) in 'rawLogs' or text body."
+      });
+      return;
+    }
+
+    const host = (req.body && req.body.host) || (req.query.host as string) || 'server-01';
+    const source = (req.body && req.body.source) || (req.query.source as string) || 'Raw Log Ingestion';
+    const orgId = (req as any).shieldOrgId;
+
+    const result = await shieldService.ingestRawLogs(orgId, rawText, host, source);
+    res.status(201).json(result);
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+};
+
+shieldRouter.post('/logs/raw', verifyApiKeyOrAllowSession, rawLogHandler);
+shieldRouter.post('/logs/upload', verifyApiKeyOrAllowSession, rawLogHandler);
+
+/**
  * 3. Log Explorer & Event Search
  * GET /api/v1/shield/logs
  * GET /api/v1/shield/events
