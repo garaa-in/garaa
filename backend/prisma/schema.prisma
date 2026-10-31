@@ -23,6 +23,16 @@ model Organization {
   apiKeys              ApiKey[]
   webhooks             WebhookEndpoint[]
   auditLogs            AuditLog[]
+
+  // GARAA Shield Enterprise Cybersecurity Integration
+  shieldEvents         ShieldSecurityEvent[]
+  shieldIncidents      ShieldIncident[]
+  shieldInvestigations ShieldInvestigation[]
+  shieldThreatIndicators ShieldThreatIndicator[]
+  shieldIntegrations   ShieldIntegration[]
+  shieldApiKeys        ShieldApiKey[]
+  shieldNotifPref      ShieldNotificationPreference?
+  shieldReports        ShieldReport[]
 }
 
 model User {
@@ -243,4 +253,169 @@ model AdminScan {
   @@index([documentType])
   @@index([status])
 }
+
+// ============================================================================
+// GARAA Shield — Production Cybersecurity Intelligence & Event Pipeline Models
+// ============================================================================
+
+model ShieldSecurityEvent {
+  id             String        @id @default(uuid())
+  organizationId String?
+  timestamp      DateTime      @default(now())
+  eventType      String        // e.g. "Port scan", "Failed login", "Malware blocked", "Privilege escalation", "Large outbound transfer"
+  severity       String        // "Low", "Medium", "High", "Critical"
+  source         String        // "Firewall", "Auth", "EDR", "Cloud", "App", "Network"
+  ip             String
+  host           String
+  user           String        @default("-")
+  message        String
+  rawMetadata    String?       // JSON object for extended metadata
+  isDemo         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([severity])
+  @@index([ip])
+  @@index([host])
+  @@index([timestamp])
+}
+
+model ShieldIncident {
+  id             String        @id @default(uuid())
+  organizationId String?
+  incidentNumber String        @unique // e.g. "INC-1042"
+  title          String
+  severity       String        // "Low", "Medium", "High", "Critical"
+  status         String        @default("Open") // "Open", "Investigating", "Resolved"
+  owner          String        @default("Unassigned")
+  rootIp         String?
+  history        String        // JSON array of history strings
+  resolution     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([severity])
+}
+
+model ShieldInvestigation {
+  id               String                    @id @default(uuid())
+  organizationId   String?
+  investigationNumber String                 @unique // e.g. "INV-101"
+  title            String
+  status           String                    @default("Open") // "Open", "In progress", "Closed"
+  assignedTo       String?
+  relatedIp        String?
+  attachedEventIds String                    // JSON array of event IDs
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  organization     Organization?             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  notes            ShieldInvestigationNote[]
+
+  @@index([organizationId])
+  @@index([status])
+}
+
+model ShieldInvestigationNote {
+  id              String              @id @default(uuid())
+  investigationId String
+  authorName      String              @default("Security Analyst")
+  content         String
+  createdAt       DateTime            @default(now())
+
+  investigation   ShieldInvestigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+
+  @@index([investigationId])
+}
+
+model ShieldThreatIndicator {
+  id             String        @id @default(uuid())
+  organizationId String?
+  value          String        // IP, domain, or hash string
+  indicatorType  String        // "IP", "Domain", "File hash"
+  description    String
+  severity       String        // "Low", "Medium", "High", "Critical"
+  source         String        @default("GARAA Sentinel")
+  confidence     Int           @default(85)
+  status         String        @default("ACTIVE")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([value])
+  @@index([indicatorType])
+}
+
+model ShieldIntegration {
+  id             String        @id @default(uuid())
+  organizationId String?
+  name           String        // "Servers", "Applications", "Network devices", "Cloud services", "Log sources"
+  category       String
+  config         String?       // JSON configuration
+  status         String        @default("NOT_CONNECTED") // "NOT_CONNECTED", "WAITING_FOR_EVENTS", "CONNECTED", "ERROR"
+  lastSyncAt     DateTime?
+  errorMessage   String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+model ShieldApiKey {
+  id              String        @id @default(uuid())
+  organizationId  String?
+  name            String        @default("Ingestion Key")
+  keyPrefix       String        // e.g. "gs_live_"
+  keyHash         String        @unique // SHA-256 hash
+  scopes          String        @default("ingest:events,read:threats")
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  rateLimitPerMin Int           @default(120)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([keyHash])
+}
+
+model ShieldNotificationPreference {
+  id             String        @id @default(uuid())
+  organizationId String?       @unique
+  criticalAlerts Boolean       @default(true)
+  dailySummary   Boolean       @default(true)
+  weeklyReport   Boolean       @default(false)
+  alertEmail     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model ShieldReport {
+  id             String        @id @default(uuid())
+  organizationId String?
+  title          String
+  reportType     String        // "Security summary", "Threat activity", "Incident report", "Investigation report"
+  dateRange      String        // "1h", "24h", "7d", "30d"
+  fileFormat     String        // "csv", "json", "pdf"
+  summaryStats   String?       // JSON object of metrics at time of generation
+  createdAt      DateTime      @default(now())
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
 

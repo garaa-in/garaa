@@ -23,6 +23,7 @@ import { webhookRouter } from './modules/webhooks/webhook.controller';
 import { auditRouter } from './modules/audit/audit.controller';
 import { adminRouter } from './modules/admin/admin.controller';
 import { adminScansRouter } from './modules/adminScans/adminScans.controller';
+import { shieldRouter } from './modules/shield/shield.controller';
 
 export const app = express();
 
@@ -168,6 +169,7 @@ apiRouter.use('/audit', auditRouter);
 apiRouter.use('/admin/scans', adminScansRouter);
 apiRouter.use('/admin-scans', adminScansRouter);
 apiRouter.use('/admin', adminRouter);
+apiRouter.use('/shield', shieldRouter);
 
 app.use('/api/v1', apiRouter);
 

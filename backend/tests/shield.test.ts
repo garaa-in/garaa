@@ -1,0 +1,214 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import request from 'supertest';
+import { app } from '../src/app';
+
+describe('GARAA Shield Cybersecurity Platform API Suite', () => {
+  beforeAll(async () => {
+    // Seed initial baseline data if empty
+    await request(app).get('/api/v1/shield/overview');
+  });
+
+  it('1. GET /api/v1/shield/overview returns authentic calculated posture metrics', async () => {
+    const res = await request(app).get('/api/v1/shield/overview?range=24');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data).toHaveProperty('postureScore');
+    expect(typeof res.body.data.postureScore).toBe('number');
+    expect(res.body.data.postureScore).toBeGreaterThanOrEqual(40);
+    expect(res.body.data.postureScore).toBeLessThanOrEqual(100);
+    expect(res.body.data.totalEvents).toBeGreaterThan(0);
+    expect(res.body.data.threatActivity.length).toBe(12);
+    expect(res.body.data.threatTypesBreakdown).toHaveProperty('percentages');
+    expect(Array.isArray(res.body.data.recentEvents)).toBe(true);
+  });
+
+  it('2. POST /api/v1/shield/events ingests security events with normalization and rule triggers', async () => {
+    const newEvent = {
+      type: 'Privilege escalation',
+      sev: 'Critical',
+      src: 'EDR',
+      ip: '198.51.100.77',
+      host: 'sec-core-01',
+      user: 'root-agent',
+      msg: 'Unauthorized shadow admin group assignment detected'
+    };
+
+    const res = await request(app)
+      .post('/api/v1/shield/events')
+      .send([newEvent]);
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.ingestedCount).toBe(1);
+    expect(res.body.events[0].eventType).toBe('Privilege escalation');
+    expect(res.body.events[0].severity).toBe('Critical');
+
+    // Verify automatic incident creation rule was triggered for critical event
+    expect(Array.isArray(res.body.triggeredIncidents)).toBe(true);
+    expect(res.body.triggeredIncidents.length).toBeGreaterThan(0);
+  });
+
+  it('3. GET /api/v1/shield/logs filters events by keyword and severity', async () => {
+    const res = await request(app)
+      .get('/api/v1/shield/logs?severity=Critical&limit=10');
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(Array.isArray(res.body.data.events)).toBe(true);
+    for (const ev of res.body.data.events) {
+      expect(ev.sev).toBe('Critical');
+    }
+  });
+
+  it('4. GET /api/v1/shield/reconstruction/:ip links attack kill-chain timeline', async () => {
+    const res = await request(app).get('/api/v1/shield/reconstruction/203.0.113.45');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.rootIp).toBe('203.0.113.45');
+    expect(Array.isArray(res.body.data.timeline)).toBe(true);
+    expect(res.body.data.timeline.length).toBeGreaterThan(0);
+    expect(res.body.data.timeline[0]).toHaveProperty('stage');
+    expect(res.body.data.timeline[0]).toHaveProperty('why');
+    expect(Array.isArray(res.body.data.affectedHosts)).toBe(true);
+  });
+
+  it('5. Incident Management lifecycle (GET, POST, PATCH)', async () => {
+    // List incidents
+    const listRes = await request(app).get('/api/v1/shield/incidents');
+    expect(listRes.status).toBe(200);
+    expect(Array.isArray(listRes.body.data)).toBe(true);
+
+    // Create custom incident
+    const createRes = await request(app)
+      .post('/api/v1/shield/incidents')
+      .send({
+        title: 'Anomalous outbound encrypted channel to unrecognized ASN',
+        severity: 'High',
+        rootIp: '198.51.100.99',
+        owner: 'Analyst Sentinel'
+      });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.success).toBe(true);
+    const incNumber = createRes.body.data.incidentNumber;
+
+    // Patch status and resolution note
+    const patchRes = await request(app)
+      .patch(`/api/v1/shield/incidents/${incNumber}`)
+      .send({
+        status: 'Investigating',
+        note: 'Firewall rules updated to isolate gateway host.'
+      });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.status).toBe('Investigating');
+  });
+
+  it('6. Investigation lifecycle (GET, POST, notes)', async () => {
+    const createRes = await request(app)
+      .post('/api/v1/shield/investigations')
+      .send({
+        title: 'Deep forensic probe into lateral movements from web-01',
+        relatedIp: '203.0.113.45',
+        eventIds: ['EV-1000', 'EV-1001'],
+        initialNote: 'Initiated after multi-stage alert correlation.'
+      });
+    expect(createRes.status).toBe(201);
+    const invNumber = createRes.body.data.investigationNumber;
+
+    // Add note
+    const noteRes = await request(app)
+      .post(`/api/v1/shield/investigations/${invNumber}/notes`)
+      .send({
+        content: 'Memory dump from db-02 collected and submitted for sandboxing.'
+      });
+    expect(noteRes.status).toBe(201);
+
+    // Fetch list and check notes
+    const listRes = await request(app).get('/api/v1/shield/investigations');
+    expect(listRes.status).toBe(200);
+    const matched = listRes.body.data.find((i: any) => i.id === invNumber);
+    expect(matched).toBeDefined();
+    expect(matched.notes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('7. GET /api/v1/shield/intel checks indicator and counts internal occurrences', async () => {
+    const res = await request(app).get('/api/v1/shield/intel?q=203.0.113.45');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    if (res.body.data.length > 0) {
+      expect(res.body.data[0].v).toBe('203.0.113.45');
+      expect(typeof res.body.data[0].internalOccurrences).toBe('number');
+    }
+  });
+
+  it('8. Cryptographic API Key generation and hashed persistence', async () => {
+    const genRes = await request(app)
+      .post('/api/v1/shield/keys')
+      .send({ name: 'Automated EDR Log Forwarder Key' });
+
+    expect(genRes.status).toBe(201);
+    expect(genRes.body.success).toBe(true);
+    expect(genRes.body.data.secretKey).toMatch(/^gs_live_[a-f0-9]{48}$/);
+    const secret = genRes.body.data.secretKey;
+    const keyId = genRes.body.data.keyId;
+
+    // Key list should only show prefix, NEVER the secret
+    const listRes = await request(app).get('/api/v1/shield/keys');
+    expect(listRes.status).toBe(200);
+    const found = listRes.body.data.find((k: any) => k.id === keyId);
+    expect(found).toBeDefined();
+    expect(found).not.toHaveProperty('secretKey');
+    expect(found).not.toHaveProperty('keyHash');
+    expect(found.prefix).toBeDefined();
+
+    // Ingest event using the newly created API Key via x-api-key header
+    const ingestWithKeyRes = await request(app)
+      .post('/api/v1/shield/events')
+      .set('x-api-key', secret)
+      .send([
+        {
+          type: 'Malware blocked',
+          sev: 'High',
+          src: 'EDR',
+          ip: '198.51.100.88',
+          host: 'bastion-node',
+          user: 'adm',
+          msg: 'Heuristic Trojan dropped into /tmp neutralized'
+        }
+      ]);
+    expect(ingestWithKeyRes.status).toBe(201);
+
+    // Revoke key
+    const revokeRes = await request(app).delete(`/api/v1/shield/keys/${keyId}`);
+    expect(revokeRes.status).toBe(200);
+
+    // Using revoked key should now fail with 401
+    const failRes = await request(app)
+      .post('/api/v1/shield/events')
+      .set('x-api-key', secret)
+      .send([
+        {
+          type: 'Malware blocked',
+          sev: 'High',
+          src: 'EDR',
+          ip: '198.51.100.88',
+          host: 'bastion-node',
+          user: 'adm',
+          msg: 'Test'
+        }
+      ]);
+    expect(failRes.status).toBe(401);
+  });
+
+  it('9. GET /api/v1/shield/reports exports real security summary in JSON and CSV', async () => {
+    const jsonRes = await request(app).get('/api/v1/shield/reports?type=Security summary&format=json&range=24');
+    expect(jsonRes.status).toBe(200);
+    expect(jsonRes.header['content-type']).toContain('application/json');
+    expect(jsonRes.body).toHaveProperty('recordCount');
+
+    const csvRes = await request(app).get('/api/v1/shield/reports?type=Security summary&format=csv&range=24');
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.header['content-type']).toContain('text/csv');
+    expect(csvRes.text).toContain('severity,type,source,ip,host');
+  });
+});
