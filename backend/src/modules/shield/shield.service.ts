@@ -161,6 +161,15 @@ export class ShieldService {
       await prisma.shieldThreatIndicator.createMany({
         data: [
           {
+            value: '74.220.48.0/24, 74.220.56.0/24',
+            indicatorType: 'CIDR Range',
+            description: 'Render Cloud Platform Verified Production Egress Subnets (AS397273)',
+            severity: 'Low',
+            source: 'GARAA Platform Network Infrastructure Whitelist',
+            confidence: 100,
+            status: 'TRUSTED_INFRASTRUCTURE'
+          },
+          {
             value: rootIp,
             indicatorType: 'IP',
             description: 'Known scanner pattern and automated brute-force source',
@@ -210,7 +219,8 @@ export class ShieldService {
         { name: 'Applications', category: 'App log forwarder' },
         { name: 'Network devices', category: 'Firewalls, switches (syslog)' },
         { name: 'Cloud services', category: 'AWS / Azure / GCP audit logs' },
-        { name: 'Log sources', category: 'Generic HTTPS / syslog endpoint' }
+        { name: 'Log sources', category: 'Generic HTTPS / syslog endpoint' },
+        { name: 'Render Cloud Egress (74.220.48.0/24, 74.220.56.0/24)', category: 'Trusted Cloud Gateway & Supabase DB Bridge', status: 'CONNECTED', config: JSON.stringify({ cidrs: ['74.220.48.0/24', '74.220.56.0/24'], provider: 'Render AS397273', destination: 'aws-0-eu-west-1.pooler.supabase.com:5432', autoSync: true }) }
       ];
       await prisma.shieldIntegration.createMany({
         data: defaultCategories.map(c => ({

@@ -27,6 +27,9 @@ import { shieldRouter } from './modules/shield/shield.controller';
 
 export const app = express();
 
+// Trust Render reverse proxy and official outbound CIDR gateways
+app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal', '74.220.48.0/24', '74.220.56.0/24']);
+
 app.use(helmet({
   contentSecurityPolicy: false // Allow Swagger UI inline scripts & demo embeds
 }));
