@@ -499,6 +499,133 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   
 }
 
+
+/* ==========================================================================
+   GARAA SHIELD HERO BUTTON WITH RADIANT LIVING AURA
+   ========================================================================== */
+@keyframes shieldAuraPulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.7;
+    filter: blur(10px);
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+    filter: blur(18px);
+  }
+}
+
+@keyframes shieldAuraRelease {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.75);
+  }
+  50% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+    box-shadow: 0 0 32px 14px rgba(124, 58, 237, 0);
+  }
+}
+
+.zl-btn-shield-aura {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  padding: 8px 8px 8px 24px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(168, 85, 247, 0.5) !important;
+  background: linear-gradient(135deg, #0e0725 0%, #2e1065 45%, #4c1d95 100%) !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  cursor: pointer !important;
+  text-decoration: none !important;
+  isolation: isolate !important;
+  box-shadow: 0 10px 30px -8px rgba(124, 58, 237, 0.65), 0 0 22px 3px rgba(99, 102, 241, 0.4) !important;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  margin-top: 2px !important;
+}
+
+/* Living Breathing Radiant Aura Core */
+.zl-btn-shield-aura::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: -4px !important;
+  border-radius: 9999px !important;
+  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.85) 0%, rgba(99, 102, 241, 0.5) 45%, rgba(139, 92, 246, 0) 72%) !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  animation: shieldAuraPulse 3.2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
+}
+
+/* Expanding Shockwave Aura Ring (Aura Releasing Outward) */
+.zl-btn-shield-aura::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -2px !important;
+  border-radius: 9999px !important;
+  border: 1.5px solid rgba(192, 132, 252, 0.75) !important;
+  z-index: -2 !important;
+  pointer-events: none !important;
+  animation: shieldAuraRelease 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite !important;
+}
+
+.zl-btn-shield-aura:hover {
+  transform: translateY(-3px) scale(1.035) !important;
+  border-color: rgba(233, 213, 255, 0.9) !important;
+  box-shadow: 0 18px 46px -6px rgba(147, 51, 234, 0.85), 0 0 36px 10px rgba(99, 102, 241, 0.7) !important;
+}
+
+.zl-btn-shield-aura .zl-shield-aura-icon {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-style: normal !important;
+  font-size: 15px !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.55) !important;
+  transition: transform 0.3s ease, background 0.3s ease !important;
+  flex-shrink: 0 !important;
+}
+
+.zl-btn-shield-aura:hover .zl-shield-aura-icon {
+  transform: rotate(45deg) scale(1.1) !important;
+  background: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: 0 0 20px rgba(233, 213, 255, 0.85) !important;
+}
+
+.zl-btn-shield-aura .zl-shield-aura-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.zl-btn-shield-aura .zl-shield-spark {
+  display: inline-block !important;
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: #c084fc !important;
+  box-shadow: 0 0 8px #c084fc, 0 0 16px #e879f9 !important;
+  animation: shieldAuraPulse 1.8s infinite !important;
+}
+
 </style>
 <!-- Web fonts are optional and non-blocking; system fonts are used until they arrive. -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />

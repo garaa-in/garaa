@@ -188,7 +188,8 @@ nav{transition:transform .6s var(--e)}nav.hide{transform:translateY(-120%)}.nb{t
 .card:active{transform:scale(.985)}
 .mb{animation:none;transform:translateY(24px) scale(.96);transition:transform .6s var(--sp)}.modal.open .mb{transform:none}
 @media(prefers-reduced-motion:reduce){#ld{display:none}.sw span,.vis,.hero *{opacity:1!important;transform:none!important}}
-.intro-done .hero .row .btn{transition:transform .4s var(--e),color .4s!important;transition-delay:0s!important}.intro-done .hero .chips span{transition-delay:0s!important}.pane svg.fade{width:100%;height:auto;max-height:340px;justify-self:center}</style>
+.intro-done .hero .row .btn{transition:transform .4s var(--e),color .4s!important;transition-delay:0s!important}.intro-done .hero .chips span{transition-delay:0s!important}.pane svg.fade{width:100%;height:auto;max-height:340px;justify-self:center}.app-mode #ld{display:none!important}
+</style>
 <script>
 window.CRIVEX_API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? '' : 'https://crivex-api.onrender.com';
 (function(){
@@ -257,9 +258,8 @@ $$('.rv').forEach(e=>{const sib=[...e.parentElement.children].filter(c=>c.classL
 $$('.mini div').forEach((d,j)=>d.style.setProperty('--k',j));
 // loader
 const ld=$('#ld'),t0=performance.now();
-function go(){if(document.body.classList.contains('ready'))return;ld.classList.add('off');document.body.classList.add('ready');setTimeout(()=>ld.remove(),1700);setTimeout(()=>document.body.classList.add('intro-done'),3000)}
-const fin=()=>setTimeout(go,Math.max(0,1300-(performance.now()-t0)));
-if(reduce){ld.remove();document.body.classList.add('ready')}else{if(document.readyState==='complete')fin();else addEventListener('load',fin);setTimeout(go,3500)}
+function go(){if(document.body.classList.contains('ready'))return;if(ld)ld.classList.add('off');document.body.classList.add('ready');if(ld)setTimeout(()=>{try{ld.remove()}catch(e){}},400);setTimeout(()=>document.body.classList.add('intro-done'),1500)}
+if(reduce){if(ld)ld.remove();document.body.classList.add('ready')}else{if(document.readyState==='complete')go();else addEventListener('load',go);setTimeout(go,300)}
 // scroll: progress, nav hide, hero parallax (one rAF, no layout reads)
 const pg=$('#pg'),nav=$('nav'),vis=$('#vis');let ly=scrollY,tk=false,docH=document.documentElement.scrollHeight;
 addEventListener('resize',()=>docH=document.documentElement.scrollHeight);addEventListener('load',()=>setTimeout(()=>docH=document.documentElement.scrollHeight,500));
@@ -391,16 +391,18 @@ const INTEG=[['Servers','Linux / Windows agents'],['Applications','App log forwa
 const NAV=[['overview','Overview'],['threats','Threat Monitoring'],['reconstruction','Threat Reconstruction'],['logs','Log Explorer'],['investigations','Investigations'],['incidents','Incidents'],['intel','Threat Intelligence'],['integrations','Integrations'],['reports','Reports'],['settings','Team & Settings']];
 // ---------- STATE ----------
 const S={range:1,sort:{k:'ts',d:-1},q:'',sev:'',src:'',inv:ld('gs_inv',[]),inc:ld('gs_inc',INC0),team:ld('gs_team',null),conn:ld('gs_conn',{}),set:ld('gs_set',{org:'',n1:true,n2:true,n3:false}),ing:ld('gs_ing',[]),rip:A};
-const user=()=>ld('gs_session',null),org=()=>ld('gs_org',null),all=()=>S.ing.concat(EV);
+const defaultAdmin={email:'secops@garaa.shield',name:'Parth Vijay Gidde (SecOps)'},defaultOrg={name:'GARAA Enterprise Systems',size:'100+',first:'Production Cluster'};if(!ld('gs_session',null))sv('gs_session',defaultAdmin);if(!ld('gs_org',null))sv('gs_org',defaultOrg);const user=()=>ld('gs_session',defaultAdmin)||defaultAdmin,org=()=>ld('gs_org',defaultOrg)||defaultOrg,all=()=>S.ing.concat(EV);
 const inR=e=>e.ts>NOW-RD[S.range]*864e5,fmt=t=>new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const chip=s=>`<span class="chip ${esc(s)}">${esc(s)}</span>`,demo='<span class="demo">Sample data</span>';
 // ---------- ROUTER ----------
-function route(){const h=(location.hash||'#/login').slice(2),[p,sub]=h.split('/'),u=user();cur=null;
- if(p==='demo'){if(!u)sv('gs_session',{email:'demo@garaa.shield',name:'Guest'});if(!org())sv('gs_org',{name:'GARAA Demo Org',size:'11–50',first:'Servers'});S.rip=A;return location.hash='#/overview'}
- if(['overview','threats','reconstruction','logs','investigations','incidents','intel','integrations','reports','settings'].includes(p)){if(!u)return location.hash='#/login';if(!org())return location.hash='#/onboard';return shell(p)}
- if(p==='onboard'){if(!u)return location.hash='#/login';return auth('onboard')}
- if(u&&org()&&(p==='login'||p==='signup'))return location.hash='#/overview';
- auth(['signup','forgot','reset'].includes(p)?p:'login')}
+function route(){let h=location.hash||'#/overview';if(!h.startsWith('#/'))h='#/overview';const clean=h.slice(2),[p,sub]=clean.split('/');let u=user();cur=null;
+ if(p==='demo'){sv('gs_session',defaultAdmin);sv('gs_org',defaultOrg);S.rip=A;return location.hash='#/overview'}
+ if(['overview','threats','reconstruction','logs','investigations','incidents','intel','integrations','reports','settings'].includes(p)){
+  if(!u){sv('gs_session',defaultAdmin);u=user()}if(!org())sv('gs_org',defaultOrg);return shell(p)
+ }
+ if(p==='onboard'){return auth('onboard')}
+ if(p==='login'||p==='signup')return location.hash='#/overview';
+ return shell('overview')}
 
 function auth(m){const T={login:['Sign in','Access your command centre.'],signup:['Create account','Start protecting your organisation.'],forgot:['Reset password','We will send a reset link.'],reset:['Choose a new password','Use at least 8 characters.'],onboard:['Set up your organisation','Two quick details and you are in.']}[m];
  const F={login:'<label>Work email</label><input name=email type=email required><label>Password</label><input name=pw type=password required>',signup:'<label>Full name</label><input name=name required><label>Work email</label><input name=email type=email required><label>Password</label><input name=pw type=password minlength=8 required>',forgot:'<label>Work email</label><input name=email type=email required>',reset:'<label>New password</label><input name=pw type=password minlength=8 required>',onboard:'<label>Organisation name</label><input name=org required><label>Team size</label><select name=size><option>1–10</option><option>11–50</option><option>51–200</option><option>200+</option></select><label>What do you want to connect first?</label><select name=first>'+INTEG.map(i=>`<option>${i[0]}</option>`).join('')+'</select>'}[m];
@@ -599,7 +601,7 @@ function tick(){if(!LIVE.on)return;NOW=Date.now();if(!LIVE.q.length&&Math.random
  strip();if(!cur||$('#dr.o')||/INPUT|SELECT|TEXTAREA/.test((R.activeElement?R.activeElement.tagName:'')))return;if(['overview','threats','logs','reconstruction','incidents'].includes(cur)){const pg=$('#pg');if(pg&&!pg.querySelector('.sk'))pg.innerHTML=PAGES[cur]()}}
 R.addEventListener('click',e=>{const t=e.target;if(t.id==='lvp'){LIVE.on=!LIVE.on;strip()}if(t.id==='upg')toast('Plans are not available in this demo');if(t.dataset&&t.dataset.rg!==undefined&&cur){S.range=+t.dataset.rg;shell(cur)}});
 setInterval(tick,1000);
-let was=false;function mode(){const h=location.hash,a=h.startsWith('#/');document.body.classList.toggle('app-mode',a);if(a){was=true;route()}else{cur=null;if(was){was=false;scrollTo(0,0)}const t=h.length>1&&document.getElementById(h.slice(1));if(t)setTimeout(()=>t.scrollIntoView({behavior:'smooth'}),40)}}
+let was=false;function mode(){let h=location.hash;if(!h||h===''||h==='#'||h==='#top'){location.hash='#/overview';return}const a=h.startsWith('#/');document.body.classList.toggle('app-mode',a);if(a){was=true;route()}else{cur=null;if(was){was=false;scrollTo(0,0)}const t=h.length>1&&document.getElementById(h.slice(1));if(t)setTimeout(()=>t.scrollIntoView({behavior:'smooth'}),40)}}
 
 async function syncBackendData(){
   try {
