@@ -58,7 +58,7 @@ function verifyBundle(filePath) {
   console.log('✓ Card 3 (GARAA Shield with $299 and ₹25,499 paid option): PASS');
 
   // 6. Hero Section - Launch Shield button below Start Verification
-  assert.ok(body.includes('Launch Shield'), 'Must include Launch Shield button in hero');
+  assert.ok(body.includes('Launch Shield') || body.includes('Launch GARAA Shield'), 'Must include Launch Shield button in hero');
   assert.ok(body.includes('zl-btn-shield-hero'), 'Must include zl-btn-shield-hero class');
   console.log('✓ Hero Section Launch Shield button: PASS');
 

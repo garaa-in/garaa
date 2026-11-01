@@ -501,34 +501,34 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
 
 
 /* ==========================================================================
-   GARAA SHIELD HERO BUTTON WITH RADIANT LIVING AURA
+   GARAA SHIELD HERO BUTTON WITH RADIANT LIVING AURA & LIGHT THEME MATCH
    ========================================================================== */
 @keyframes shieldAuraPulse {
   0%, 100% {
-    transform: scale(0.96);
-    opacity: 0.7;
-    filter: blur(10px);
+    transform: scale(0.97);
+    opacity: 0.55;
+    filter: blur(8px);
   }
   50% {
-    transform: scale(1.12);
-    opacity: 1;
-    filter: blur(18px);
+    transform: scale(1.05);
+    opacity: 0.85;
+    filter: blur(14px);
   }
 }
 
 @keyframes shieldAuraRelease {
   0% {
-    transform: scale(0.92);
-    opacity: 0.9;
-    box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.75);
+    transform: scale(0.96);
+    opacity: 0.75;
+    box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.55);
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.35;
   }
   100% {
-    transform: scale(1.38);
+    transform: scale(1.22);
     opacity: 0;
-    box-shadow: 0 0 32px 14px rgba(124, 58, 237, 0);
+    box-shadow: 0 0 24px 8px rgba(124, 58, 237, 0);
   }
 }
 
@@ -536,35 +536,34 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
-  justify-content: space-between !important;
-  gap: 14px !important;
-  padding: 8px 8px 8px 24px !important;
-  border-radius: 9999px !important;
-  border: 1px solid rgba(168, 85, 247, 0.5) !important;
-  background: linear-gradient(135deg, #0e0725 0%, #2e1065 45%, #4c1d95 100%) !important;
-  color: #ffffff !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  padding: 8px 8px 8px 26px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(168, 85, 247, 0.35) !important;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 238, 255, 0.85) 45%, rgba(224, 231, 255, 0.9) 100%) !important;
+  color: #141a33 !important;
   font-family: inherit !important;
   font-size: 14px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.02em !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em !important;
   cursor: pointer !important;
   text-decoration: none !important;
   isolation: isolate !important;
-  box-shadow: 0 10px 30px -8px rgba(124, 58, 237, 0.65), 0 0 22px 3px rgba(99, 102, 241, 0.4) !important;
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  margin-top: 2px !important;
+  box-shadow: 0 16px 36px -14px rgba(124, 58, 237, 0.45), 0 2px 0 rgba(255, 255, 255, 0.9) inset, 0 -8px 14px -6px rgba(147, 51, 234, 0.25) inset, 0 10px 14px -8px #fff inset !important;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s !important;
 }
 
-/* Living Breathing Radiant Aura Core */
+/* Radiant Living Violet Aura Core Breathing Outward */
 .zl-btn-shield-aura::before {
   content: "" !important;
   position: absolute !important;
-  inset: -4px !important;
-  border-radius: 9999px !important;
-  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.85) 0%, rgba(99, 102, 241, 0.5) 45%, rgba(139, 92, 246, 0) 72%) !important;
+  inset: -3px !important;
+  border-radius: 999px !important;
+  background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.55) 0%, rgba(124, 58, 237, 0.35) 45%, rgba(99, 102, 241, 0) 72%) !important;
   z-index: -1 !important;
   pointer-events: none !important;
-  animation: shieldAuraPulse 3.2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
+  animation: shieldAuraPulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
 }
 
 /* Expanding Shockwave Aura Ring (Aura Releasing Outward) */
@@ -572,60 +571,55 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   content: "" !important;
   position: absolute !important;
   inset: -2px !important;
-  border-radius: 9999px !important;
-  border: 1.5px solid rgba(192, 132, 252, 0.75) !important;
+  border-radius: 999px !important;
+  border: 1.5px solid rgba(168, 85, 247, 0.5) !important;
   z-index: -2 !important;
   pointer-events: none !important;
-  animation: shieldAuraRelease 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite !important;
+  animation: shieldAuraRelease 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite !important;
 }
 
 .zl-btn-shield-aura:hover {
-  transform: translateY(-3px) scale(1.035) !important;
-  border-color: rgba(233, 213, 255, 0.9) !important;
-  box-shadow: 0 18px 46px -6px rgba(147, 51, 234, 0.85), 0 0 36px 10px rgba(99, 102, 241, 0.7) !important;
+  transform: translateY(-3px) scale(1.025) !important;
+  border-color: rgba(168, 85, 247, 0.6) !important;
+  box-shadow: 0 24px 44px -14px rgba(124, 58, 237, 0.6), 0 0 24px 4px rgba(168, 85, 247, 0.35), 0 2px 0 #fff inset !important;
 }
 
-.zl-btn-shield-aura .zl-shield-aura-icon {
+.zl-btn-shield-aura i {
+  position: relative !important;
   width: 38px !important;
   height: 38px !important;
-  border-radius: 9999px !important;
-  background: rgba(255, 255, 255, 0.16) !important;
-  backdrop-filter: blur(6px) !important;
-  -webkit-backdrop-filter: blur(6px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border-radius: 50% !important;
+  background: linear-gradient(160deg, #ffffff, #ede9fe) !important;
+  color: #141a33 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   font-style: normal !important;
-  font-size: 15px !important;
-  color: #ffffff !important;
-  box-shadow: 0 0 14px rgba(192, 132, 252, 0.55) !important;
-  transition: transform 0.3s ease, background 0.3s ease !important;
-  flex-shrink: 0 !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 12px -5px rgba(124, 58, 237, 0.35), 0 1px 0 #fff inset, 0 0 0 1px rgba(124, 58, 237, 0.15) !important;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  margin: 0 !important;
 }
 
-.zl-btn-shield-aura:hover .zl-shield-aura-icon {
-  transform: rotate(45deg) scale(1.1) !important;
-  background: rgba(255, 255, 255, 0.28) !important;
-  box-shadow: 0 0 20px rgba(233, 213, 255, 0.85) !important;
-}
-
-.zl-btn-shield-aura .zl-shield-aura-badge {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-}
-
-.zl-btn-shield-aura .zl-shield-spark {
-  display: inline-block !important;
-  width: 7px !important;
-  height: 7px !important;
+.zl-btn-shield-aura i::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: -5px !important;
   border-radius: 50% !important;
-  background: #c084fc !important;
-  box-shadow: 0 0 8px #c084fc, 0 0 16px #e879f9 !important;
-  animation: shieldAuraPulse 1.8s infinite !important;
+  border: 1.4px dashed rgba(124, 58, 237, 0.45) !important;
+  animation: zxSpin 7s linear infinite !important;
+  pointer-events: none !important;
 }
 
+.zl-btn-shield-aura:hover i {
+  transform: translateX(3px) !important;
+}
+
+.zl-btn-shield-aura:hover i::before {
+  animation-duration: 2s !important;
+  border-color: rgba(124, 58, 237, 0.8) !important;
+}
 </style>
 <!-- Web fonts are optional and non-blocking; system fonts are used until they arrive. -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
