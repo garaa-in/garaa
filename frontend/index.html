@@ -1512,37 +1512,20 @@ body.zx-app #zsd-open{display:block}
 <!-- ==========================================================================
      GARAA SHIELD HERO BUTTON: PITCH BLACK (#050505) + WHITE ARROW + CINEMATIC LIVE SMOKE
      ========================================================================== -->
-<style id="zl-shield-smoke-aura-style">
+
+
+<!-- ==========================================================================
+     GARAA SHIELD HERO BUTTON: PITCH BLACK (#050505) + PURE WHITE TEXT + NO EFFECTS
+     ========================================================================== -->
+<style id="zl-shield-clean-btn-style">
 @keyframes zxSpin {
   100% { transform: rotate(360deg); }
 }
 
-.zl-shield-aura-wrapper {
+html body button.zl-btn.zl-btn-shield-hero,
+html body .zl-btn.zl-btn-shield-hero,
+.zl-btn.zl-btn-shield-hero {
   position: relative !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  width: fit-content !important;
-  max-width: max-content !important;
-  align-self: flex-start !important;
-  margin-top: 4px !important;
-}
-
-.zl-shield-smoke-canvas {
-  position: absolute !important;
-  left: -130px !important;
-  top: -80px !important;
-  width: calc(100% + 260px) !important;
-  height: calc(100% + 160px) !important;
-  pointer-events: none !important;
-  z-index: 1 !important;
-}
-
-html body button.zl-btn.zl-btn-shield-hero.zl-btn-shield-aura,
-html body button.zl-btn-shield-aura,
-html body .zl-btn-shield-aura,
-.zl-btn.zl-btn-shield-aura {
-  position: relative !important;
-  z-index: 5 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: flex-start !important;
@@ -1563,28 +1546,27 @@ html body .zl-btn-shield-aura,
   width: fit-content !important;
   max-width: max-content !important;
   align-self: flex-start !important;
-  box-shadow: 0 4px 18px -2px rgba(5, 5, 5, 0.75), 0 0 1px 1px rgba(255, 255, 255, 0.12) inset !important;
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s !important;
+  box-shadow: 0 4px 18px -2px rgba(5, 5, 5, 0.6), 0 0 1px 1px rgba(255, 255, 255, 0.12) inset !important;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s !important;
 }
 
-/* Remove any static PNG pseudo elements */
-html body button.zl-btn.zl-btn-shield-hero.zl-btn-shield-aura::before,
-.zl-btn-shield-aura::before,
-html body button.zl-btn.zl-btn-shield-hero.zl-btn-shield-aura::after,
-.zl-btn-shield-aura::after {
+/* Ensure no pseudo elements or smoke */
+html body button.zl-btn.zl-btn-shield-hero::before,
+html body button.zl-btn.zl-btn-shield-hero::after,
+.zl-btn.zl-btn-shield-hero::before,
+.zl-btn.zl-btn-shield-hero::after {
   content: none !important;
   display: none !important;
 }
 
-html body button.zl-btn.zl-btn-shield-hero.zl-btn-shield-aura:hover,
-.zl-btn-shield-aura:hover {
+html body button.zl-btn.zl-btn-shield-hero:hover,
+.zl-btn.zl-btn-shield-hero:hover {
   transform: translateY(-2px) scale(1.02) !important;
-  box-shadow: 0 8px 24px -2px rgba(5, 5, 5, 0.95), 0 0 1px 1px rgba(255, 255, 255, 0.25) inset !important;
+  box-shadow: 0 8px 22px -2px rgba(5, 5, 5, 0.75), 0 0 1px 1px rgba(255, 255, 255, 0.22) inset !important;
 }
 
-html body button.zl-btn.zl-btn-shield-hero.zl-btn-shield-aura i,
-html body .zl-btn-shield-aura i,
-.zl-btn-shield-aura i {
+html body button.zl-btn.zl-btn-shield-hero i,
+.zl-btn.zl-btn-shield-hero i {
   position: relative !important;
   width: 36px !important;
   height: 36px !important;
@@ -1600,15 +1582,13 @@ html body .zl-btn-shield-aura i,
   font-style: normal !important;
   font-size: 16px !important;
   font-weight: 900 !important;
-  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.35) !important;
   margin: 0 !important;
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
-  z-index: 10 !important;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
 }
 
-html body button.zl-btn.zl-btn-shield-hero.zl-btn-shield-aura i::before,
-html body .zl-btn-shield-aura i::before,
-.zl-btn-shield-aura i::before {
+html body button.zl-btn.zl-btn-shield-hero i::before,
+.zl-btn.zl-btn-shield-hero i::before {
   content: '' !important;
   position: absolute !important;
   inset: -5px !important;
@@ -1618,7 +1598,7 @@ html body .zl-btn-shield-aura i::before,
   pointer-events: none !important;
 }
 
-.zl-btn-shield-aura:hover i {
+.zl-btn.zl-btn-shield-hero:hover i {
   transform: translateX(3px) !important;
 }
 </style>
