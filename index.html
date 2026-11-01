@@ -501,7 +501,7 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
 
 
 /* ==========================================================================
-   GARAA SHIELD HERO BUTTON WITH CIRCLING & EMANATING BLACK SMOKE AURA
+   GARAA SHIELD HERO BUTTON: SOLID BLACK PILL + WHITE TEXT + EMITTING SMOKE/FIRE AURA
    ========================================================================== */
 .zl-hero-foot .zl-btn {
   width: fit-content !important;
@@ -509,48 +509,56 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   align-self: flex-start !important;
 }
 
-@keyframes smokeCirclingOrbit {
+@keyframes smokeFirePulse {
   0% {
-    transform: rotate(0deg) scale(1);
+    transform: scale(0.96) translate(0, 0);
     opacity: 0.85;
+    filter: blur(10px);
   }
-  50% {
-    transform: rotate(180deg) scale(1.08);
+  35% {
+    transform: scale(1.12) translate(-3px, -4px);
     opacity: 1;
+    filter: blur(16px);
+  }
+  70% {
+    transform: scale(1.06) translate(4px, -2px);
+    opacity: 0.9;
+    filter: blur(13px);
   }
   100% {
-    transform: rotate(360deg) scale(1);
+    transform: scale(0.96) translate(0, 0);
     opacity: 0.85;
+    filter: blur(10px);
   }
 }
 
-@keyframes smokeEmanatingPulse {
+@keyframes smokeFireFlameLick {
   0%, 100% {
-    transform: scale(0.96);
-    opacity: 0.7;
-    filter: blur(8px);
+    transform: scale(0.98) rotate(0deg);
+    opacity: 0.8;
   }
   50% {
-    transform: scale(1.14);
-    opacity: 0.95;
-    filter: blur(14px);
+    transform: scale(1.16) rotate(180deg);
+    opacity: 1;
   }
 }
 
-@keyframes smokeOuterHalo {
+@keyframes smokeFireOuterGlow {
   0%, 100% {
     box-shadow: 
-      0 0 0 0 rgba(0, 0, 0, 0.85),
-      0 0 14px 2px rgba(10, 10, 15, 0.75),
-      0 12px 28px -6px rgba(0, 0, 0, 0.65),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      0 0 0 0 rgba(0, 0, 0, 0.95),
+      0 0 20px 4px rgba(15, 15, 20, 0.9),
+      0 0 35px 8px rgba(0, 0, 0, 0.7),
+      0 12px 28px -4px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
   }
   50% {
     box-shadow: 
-      0 0 22px 6px rgba(0, 0, 0, 0.6),
-      0 0 40px 14px rgba(15, 15, 20, 0.45),
-      0 18px 38px -6px rgba(0, 0, 0, 0.8),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      0 0 30px 10px rgba(0, 0, 0, 0.85),
+      0 0 55px 20px rgba(20, 20, 30, 0.65),
+      0 0 75px 28px rgba(0, 0, 0, 0.5),
+      0 16px 36px -4px rgba(0, 0, 0, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
 }
 
@@ -562,13 +570,13 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   gap: 12px !important;
   padding: 8px 8px 8px 24px !important;
   border-radius: 999px !important;
-  border: 1.5px solid rgba(15, 15, 20, 0.5) !important;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.99) 0%, rgba(242, 242, 247, 0.95) 48%, rgba(224, 226, 236, 0.96) 100%) !important;
-  color: #050508 !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  background: linear-gradient(160deg, #16161c 0%, #08080b 50%, #000000 100%) !important;
+  color: #ffffff !important;
   font-family: inherit !important;
   font-size: 14px !important;
   font-weight: 800 !important;
-  letter-spacing: -0.01em !important;
+  letter-spacing: 0.01em !important;
   cursor: pointer !important;
   text-decoration: none !important;
   isolation: isolate !important;
@@ -576,53 +584,55 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   max-width: max-content !important;
   align-self: flex-start !important;
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s !important;
-  animation: smokeOuterHalo 3.6s ease-in-out infinite !important;
+  animation: smokeFireOuterGlow 3.5s ease-in-out infinite !important;
 }
 
-/* 1. CIRCLING BLACK SMOKE VORTEX (Orbiting continuously around the button perimeter) */
+/* Emitting Black Smoke & Fire Core Billowing Behind Button */
 .zl-btn-shield-aura::before {
   content: "" !important;
   position: absolute !important;
   inset: -10px -14px !important;
   border-radius: 999px !important;
-  background: conic-gradient(
-    from 0deg at 50% 50%,
-    rgba(0, 0, 0, 0.95) 0deg,
-    rgba(15, 15, 20, 0.9) 35deg,
-    rgba(30, 30, 35, 0.5) 70deg,
-    transparent 110deg,
-    rgba(0, 0, 0, 0.95) 175deg,
-    rgba(10, 10, 15, 0.85) 215deg,
-    rgba(25, 25, 30, 0.45) 260deg,
-    transparent 300deg,
-    rgba(0, 0, 0, 0.95) 360deg
-  ) !important;
-  filter: blur(9px) !important;
+  background: 
+    radial-gradient(ellipse at 30% 40%, rgba(0, 0, 0, 0.98) 0%, rgba(20, 20, 25, 0.85) 40%, transparent 72%),
+    radial-gradient(ellipse at 70% 60%, rgba(10, 10, 14, 0.95) 0%, rgba(30, 30, 40, 0.75) 45%, transparent 75%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.9) 0%, rgba(15, 15, 20, 0.6) 50%, transparent 78%) !important;
+  filter: blur(12px) !important;
   z-index: -1 !important;
   pointer-events: none !important;
-  animation: smokeCirclingOrbit 4.2s linear infinite !important;
+  animation: smokeFirePulse 4.2s ease-in-out infinite !important;
 }
 
-/* 2. EMANATING / EMITTING BLACK SMOKE PLUMES (Pulsing outward from behind the button) */
+/* Swirling / Emitting Fire/Smoke Vortex Tendrils */
 .zl-btn-shield-aura::after {
   content: "" !important;
   position: absolute !important;
-  inset: -6px -8px !important;
+  inset: -6px -10px !important;
   border-radius: 999px !important;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.9) 0%, rgba(15, 15, 20, 0.7) 45%, rgba(0, 0, 0, 0.4) 65%, transparent 78%) !important;
-  filter: blur(8px) !important;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(0, 0, 0, 0.98) 0deg,
+    rgba(25, 25, 35, 0.9) 40deg,
+    rgba(0, 0, 0, 0.4) 80deg,
+    transparent 120deg,
+    rgba(0, 0, 0, 0.98) 180deg,
+    rgba(20, 20, 30, 0.85) 230deg,
+    transparent 290deg,
+    rgba(0, 0, 0, 0.98) 360deg
+  ) !important;
+  filter: blur(9px) !important;
   z-index: -2 !important;
   pointer-events: none !important;
-  animation: smokeEmanatingPulse 3s ease-in-out infinite !important;
+  animation: smokeFireFlameLick 5s linear infinite !important;
 }
 
 .zl-btn-shield-aura:hover {
   transform: translateY(-2px) scale(1.03) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
   box-shadow: 
-    0 0 28px 8px rgba(0, 0, 0, 0.8),
-    0 0 50px 18px rgba(10, 10, 15, 0.6),
-    0 20px 42px -8px rgba(0, 0, 0, 0.9) !important;
-  border-color: #000000 !important;
+    0 0 35px 12px rgba(0, 0, 0, 0.95),
+    0 0 65px 25px rgba(15, 15, 20, 0.8),
+    0 20px 42px -6px rgba(0, 0, 0, 0.98) !important;
 }
 
 .zl-btn-shield-aura i {
@@ -630,15 +640,15 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   width: 36px !important;
   height: 36px !important;
   border-radius: 50% !important;
-  background: linear-gradient(160deg, #ffffff, #e5e7eb) !important;
-  color: #050508 !important;
+  background: linear-gradient(160deg, #2a2a35, #14141a) !important;
+  color: #ffffff !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   font-style: normal !important;
   font-size: 16px !important;
   font-weight: 800 !important;
-  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, 0.4), 0 1px 0 #fff inset, 0 0 0 1px rgba(0, 0, 0, 0.25) !important;
+  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
   margin: 0 !important;
 }
@@ -648,7 +658,7 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
   position: absolute !important;
   inset: -5px !important;
   border-radius: 50% !important;
-  border: 1.5px dashed rgba(0, 0, 0, 0.6) !important;
+  border: 1.5px dashed rgba(255, 255, 255, 0.5) !important;
   animation: zxSpin 6s linear infinite !important;
   pointer-events: none !important;
 }
@@ -659,7 +669,7 @@ WILL TRIGGER IMMEDIATE SYSTEM LOCKDOWN, IP BLACKLISTING, AND AUTOMATED INCIDENT 
 
 .zl-btn-shield-aura:hover i::before {
   animation-duration: 2s !important;
-  border-color: #000000 !important;
+  border-color: #ffffff !important;
 }
 </style>
 <!-- Web fonts are optional and non-blocking; system fonts are used until they arrive. -->
