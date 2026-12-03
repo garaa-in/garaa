@@ -2,13 +2,19 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { shieldService } from './shield.service';
 import { prisma } from '../../prisma';
-import { standardRateLimiter } from '../../middleware/rateLimit.middleware';
+import { authenticateJwt } from '../../middleware/auth.middleware';
+import { requireTenant } from '../../middleware/tenant.middleware';
+import { requireRole } from '../../middleware/rbac.middleware';
 
 export const shieldRouter = Router();
 
 // Middleware: Verify API Key (for external agent ingestion) OR Allow Session/Anon for Demo/App
 const verifyApiKeyOrAllowSession = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  const apiKeyHeader = req.headers['x-api-key'] as string | undefined;
+  const apiKeyHeader = req.get('x-api-key');
+  if (req.organizationId) {
+    (req as any).shieldOrgId = req.organizationId;
+    return next();
+  }
 
   if (apiKeyHeader) {
     const keyHash = crypto.createHash('sha256').update(apiKeyHeader.trim()).digest('hex');
@@ -37,7 +43,7 @@ const verifyApiKeyOrAllowSession = async (req: Request, res: Response, next: Nex
   }
 
   // Otherwise fallback to existing user context or demo org
-  (req as any).shieldOrgId = (req as any).user?.organizationId;
+  (req as any).shieldOrgId = req.organizationId;
   next();
 };
 
@@ -48,7 +54,7 @@ const verifyApiKeyOrAllowSession = async (req: Request, res: Response, next: Nex
 shieldRouter.get('/overview', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const rangeHours = parseInt(req.query.range as string, 10) || 24;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.getOverview(orgId, rangeHours);
     res.json({ success: true, data });
   } catch (err) {
@@ -128,7 +134,7 @@ const logsHandler = async (req: Request, res: Response, next: NextFunction) => {
     const rangeHours = parseInt(req.query.range as string, 10) || 24;
     const limit = parseInt(req.query.limit as string, 10) || 100;
     const offset = parseInt(req.query.offset as string, 10) || 0;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
 
     const data = await shieldService.getLogs({
       organizationId: orgId,
@@ -156,7 +162,7 @@ shieldRouter.get('/events', logsHandler);
 shieldRouter.get('/reconstruction/:ip', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { ip } = req.params;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.reconstructTimeline(orgId, ip);
     res.json({ success: true, data });
   } catch (err) {
@@ -172,7 +178,7 @@ shieldRouter.get('/reconstruction/:ip', async (req: Request, res: Response, next
  */
 shieldRouter.get('/incidents', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.getIncidents(orgId);
     res.json({ success: true, data });
   } catch (err) {
@@ -187,7 +193,7 @@ shieldRouter.post('/incidents', async (req: Request, res: Response, next: NextFu
       res.status(400).json({ success: false, error: 'Missing title or severity' });
       return;
     }
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const incident = await shieldService.createIncident(orgId, { title, severity, rootIp, owner });
     res.status(201).json({ success: true, data: incident });
   } catch (err) {
@@ -199,7 +205,7 @@ shieldRouter.patch('/incidents/:id', async (req: Request, res: Response, next: N
   try {
     const { id } = req.params;
     const { status, owner, resolution, note } = req.body;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const updated = await shieldService.updateIncident(orgId, id, { status, owner, resolution, note });
     res.json({ success: true, data: updated });
   } catch (err) {
@@ -216,7 +222,7 @@ shieldRouter.patch('/incidents/:id', async (req: Request, res: Response, next: N
  */
 shieldRouter.get('/investigations', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.getInvestigations(orgId);
     res.json({ success: true, data });
   } catch (err) {
@@ -231,7 +237,7 @@ shieldRouter.post('/investigations', async (req: Request, res: Response, next: N
       res.status(400).json({ success: false, error: 'Title is required' });
       return;
     }
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const inv = await shieldService.createInvestigation(orgId, { title, relatedIp, eventIds, initialNote });
     res.status(201).json({ success: true, data: inv });
   } catch (err) {
@@ -247,7 +253,7 @@ shieldRouter.post('/investigations/:id/notes', async (req: Request, res: Respons
       res.status(400).json({ success: false, error: 'Content is required' });
       return;
     }
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const note = await shieldService.addInvestigationNote(orgId, id, content, authorName);
     res.status(201).json({ success: true, data: note });
   } catch (err) {
@@ -259,7 +265,7 @@ shieldRouter.patch('/investigations/:id', async (req: Request, res: Response, ne
   try {
     const { id } = req.params;
     const { status } = req.body;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const inv = await shieldService.updateInvestigationStatus(orgId, id, status);
     res.json({ success: true, data: inv });
   } catch (err) {
@@ -274,7 +280,7 @@ shieldRouter.patch('/investigations/:id', async (req: Request, res: Response, ne
 shieldRouter.get('/intel', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const query = req.query.q as string | undefined;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.getThreatIntel(orgId, query);
     res.json({ success: true, data });
   } catch (err) {
@@ -289,7 +295,7 @@ shieldRouter.get('/intel', async (req: Request, res: Response, next: NextFunctio
  */
 shieldRouter.get('/integrations', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.getIntegrations(orgId);
     res.json({ success: true, data });
   } catch (err) {
@@ -304,7 +310,7 @@ shieldRouter.post('/integrations', async (req: Request, res: Response, next: Nex
       res.status(400).json({ success: false, error: 'Integration name is required' });
       return;
     }
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const result = await shieldService.updateIntegration(orgId, name, status || 'WAITING_FOR_EVENTS', config);
     res.json({ success: true, data: result });
   } catch (err) {
@@ -320,7 +326,7 @@ shieldRouter.post('/integrations', async (req: Request, res: Response, next: Nex
  */
 shieldRouter.get('/keys', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const data = await shieldService.getApiKeys(orgId);
     res.json({ success: true, data });
   } catch (err) {
@@ -331,7 +337,7 @@ shieldRouter.get('/keys', async (req: Request, res: Response, next: NextFunction
 shieldRouter.post('/keys', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { name } = req.body;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const keyData = await shieldService.generateApiKey(orgId, name);
     res.status(201).json({ success: true, data: keyData });
   } catch (err) {
@@ -342,7 +348,7 @@ shieldRouter.post('/keys', async (req: Request, res: Response, next: NextFunctio
 shieldRouter.delete('/keys/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
     const result = await shieldService.revokeApiKey(orgId, id);
     res.json({ success: true, data: result });
   } catch (err) {
@@ -359,7 +365,7 @@ shieldRouter.get('/reports', async (req: Request, res: Response, next: NextFunct
     const reportType = (req.query.type as string) || 'Security summary';
     const rangeHours = parseInt(req.query.range as string, 10) || 24;
     const format = (req.query.format as string) === 'csv' ? 'csv' : 'json';
-    const orgId = (req as any).user?.organizationId;
+    const orgId = req.organizationId;
 
     const report = await shieldService.generateReport(orgId, reportType, rangeHours, format);
     res.setHeader('Content-Type', report.contentType);
@@ -369,3 +375,38 @@ shieldRouter.get('/reports', async (req: Request, res: Response, next: NextFunct
     next(err);
   }
 });
+
+
+// Authenticated workspaces use the same operations with a verified organization.
+export const shieldLiveRouter = Router();
+const manageKeys = requireRole(['OWNER', 'ADMIN']);
+const writeWorkspace = requireRole(['OWNER', 'ADMIN', 'ANALYST', 'REVIEWER']);
+
+shieldLiveRouter.use((req, res, next) => {
+  const ingestion = req.method === 'POST' && ['/events', '/logs/raw', '/logs/upload'].includes(req.path);
+  if (ingestion && req.get('x-api-key')) {
+    void verifyApiKeyOrAllowSession(req, res, () => {
+      const organizationId = (req as any).shieldOrgId as string | undefined;
+      if (!organizationId) {
+        res.status(401).json({ success: false, error: 'An organization ingestion key is required.' });
+        return;
+      }
+      req.organizationId = organizationId;
+      next();
+    }).catch(next);
+    return;
+  }
+
+  void authenticateJwt(req, res, () => {
+    void requireTenant(req, res, () => {
+      if (req.path === '/keys' || req.path.startsWith('/keys/')) {
+        manageKeys(req, res, next);
+      } else if (req.method === 'GET' || req.method === 'HEAD') {
+        next();
+      } else {
+        writeWorkspace(req, res, next);
+      }
+    }).catch(next);
+  }).catch(next);
+});
+shieldLiveRouter.use(shieldRouter);

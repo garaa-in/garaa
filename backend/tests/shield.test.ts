@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
 import { app } from '../src/app';
 import { prisma } from '../src/prisma';
 import { shieldService } from '../src/modules/shield/shield.service';
@@ -27,6 +28,47 @@ describe('GARAA Shield Cybersecurity Platform API Suite', () => {
     const publicLogs = await request(app).get('/api/v1/shield/logs').query({ q: 'shield-audit-test' });
     expect(publicLogs.status).toBe(200);
     expect(publicLogs.body.data.events).toEqual([]);
+  });
+
+  it('supports a signed-in organization from ingestion key to incident resolution', async () => {
+    const id = randomUUID();
+    const registration = await request(app).post('/api/v1/auth/register').send({
+      companyName: 'Shield live audit',
+      fullName: 'Shield Test Owner',
+      email: 'shield-' + id + '@example.com',
+      password: randomUUID()
+    });
+    expect(registration.status).toBe(201);
+    const auth = 'Bearer ' + registration.body.data.token;
+    const base = '/api/v1/shield/live';
+
+    expect((await request(app).get(base + '/logs')).status).toBe(401);
+    const empty = await request(app).get(base + '/logs').set('Authorization', auth);
+    expect(empty.body.data.events).toEqual([]);
+
+    const key = await request(app).post(base + '/keys').set('Authorization', auth).send({ name: 'Audit source' });
+    expect(key.status).toBe(201);
+
+    const lines = Array.from({ length: 5 }, (_, index) =>
+      `sshd[1200]: Failed password for sample-user from 192.0.2.57 port ${50000 + index} ssh2`
+    );
+    const ingest = await request(app).post(base + '/logs/raw')
+      .set('x-api-key', key.body.data.secretKey)
+      .send({ rawLogs: lines.join('\n'), host: 'audit-signin', source: 'SSH audit fixture' });
+    expect(ingest.status).toBe(201);
+    expect(ingest.body.triggeredIncidents).toHaveLength(1);
+    expect(ingest.body.ingestedCount).toBe(6);
+
+    const logs = await request(app).get(base + '/logs').set('Authorization', auth);
+    expect(logs.status).toBe(200);
+    expect(logs.body.data.events.some((event: { type: string }) => event.type === 'Brute force login')).toBe(true);
+
+    const incidentNumber = ingest.body.triggeredIncidents[0].incidentNumber;
+    const update = await request(app).patch(base + '/incidents/' + incidentNumber)
+      .set('Authorization', auth)
+      .send({ status: 'Resolved', note: 'Reviewed the synthetic sign-in events.' });
+    expect(update.status).toBe(200);
+    expect(update.body.data.status).toBe('Resolved');
   });
 
   it('1. GET /api/v1/shield/overview returns authentic calculated posture metrics', async () => {

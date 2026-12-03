@@ -407,13 +407,19 @@ export class ShieldService {
       const message = (item.msg || `${eventType} observed on ${host}`).trim();
       const timestamp = item.ts ? new Date(item.ts) : now;
 
-      // Duplicate Check (same type, ip, host within last 10 seconds)
+      const rawMetadata = item.metadata ? JSON.stringify(item.metadata) : null;
+
+      // Short-window retry detection preserves distinct attempts from the same device.
       const recentDup = await prisma.shieldSecurityEvent.findFirst({
         where: {
           organizationId: organizationId || null,
           eventType,
           ip,
           host,
+          user,
+          source,
+          message,
+          rawMetadata,
           timestamp: {
             gte: new Date(timestamp.getTime() - 10000),
             lte: new Date(timestamp.getTime() + 10000)
@@ -436,7 +442,7 @@ export class ShieldService {
           host,
           user,
           message,
-          rawMetadata: item.metadata ? JSON.stringify(item.metadata) : null,
+          rawMetadata,
           isDemo: false
         }
       });
