@@ -1,11 +1,32 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app';
+import { prisma } from '../src/prisma';
+import { shieldService } from '../src/modules/shield/shield.service';
 
 describe('GARAA Shield Cybersecurity Platform API Suite', () => {
   beforeAll(async () => {
     // Seed initial baseline data if empty
     await request(app).get('/api/v1/shield/overview');
+  });
+
+  it('keeps organization events out of the public sample workspace', async () => {
+    const organization = await prisma.organization.create({
+      data: { name: 'Shield audit fixture', slug: 'shield-audit-fixture' }
+    });
+
+    await shieldService.ingestEvents(organization.id, [{
+      type: 'Audit sign-in',
+      ip: '192.0.2.21',
+      host: 'shield-audit-test'
+    }]);
+
+    const scoped = await shieldService.getLogs({ organizationId: organization.id });
+    expect(scoped.events.map(event => event.host)).toEqual(['shield-audit-test']);
+
+    const publicLogs = await request(app).get('/api/v1/shield/logs').query({ q: 'shield-audit-test' });
+    expect(publicLogs.status).toBe(200);
+    expect(publicLogs.body.data.events).toEqual([]);
   });
 
   it('1. GET /api/v1/shield/overview returns authentic calculated posture metrics', async () => {

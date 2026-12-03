@@ -7,9 +7,11 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('--- Seeding Garaa Synthetic B2B Database ---');
 
-  // Password for synthetic accounts: "Garaa@2026!"
-  const salt = await bcrypt.genSalt(10);
-  const passwordHash = await bcrypt.hash('Garaa@2026!', salt);
+  const seedPassword = process.env.GARAA_SEED_PASSWORD;
+  if (!seedPassword || seedPassword.length < 16) {
+    throw new Error('Set GARAA_SEED_PASSWORD to a unique password of at least 16 characters before seeding.');
+  }
+  const passwordHash = await bcrypt.hash(seedPassword, 10);
 
   // 1. Create Default Organizations
   const acmeCorp = await prisma.organization.upsert({
@@ -316,9 +318,9 @@ async function main() {
 
   console.log('--- Database seeding completed successfully ---');
   console.log('Credentials:');
-  console.log('  Admin: admin@garaa.internal / Garaa@2026!');
-  console.log('  Acme Owner: sarah.owner@acmeglobal.example / Garaa@2026!');
-  console.log('  Reviewer: reviewer@acmeglobal.example / Garaa@2026!');
+  console.log('  Admin: admin@garaa.internal');
+  console.log('  Acme Owner: sarah.owner@acmeglobal.example');
+  console.log('  Reviewer: reviewer@acmeglobal.example');
   console.log('  API Key (Acme):', sampleRawKey);
 }
 

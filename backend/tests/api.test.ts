@@ -1,9 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
+import bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { app } from '../src/app';
 import { prisma } from '../src/prisma';
 
 describe('Garaa B2B Platform Comprehensive Test Suite', () => {
+  const orgAEmail = `sarah.acme.${randomUUID()}@example.com`;
+  const orgAPassword = randomUUID();
+  const adminEmail = `platform.admin.${randomUUID()}@example.com`;
+  const adminPassword = randomUUID();
   let authTokenOrgA = '';
   let orgAId = '';
   let authTokenOrgB = '';
@@ -15,6 +21,14 @@ describe('Garaa B2B Platform Comprehensive Test Suite', () => {
 
   beforeAll(async () => {
     await prisma.$connect();
+    await prisma.user.create({
+      data: {
+        email: adminEmail,
+        fullName: 'Platform Admin Test Fixture',
+        passwordHash: await bcrypt.hash(adminPassword, 10),
+        systemRole: 'PLATFORM_ADMIN'
+      }
+    });
   });
 
   afterAll(async () => {
@@ -29,15 +43,14 @@ describe('Garaa B2B Platform Comprehensive Test Suite', () => {
   });
 
   it('2. Journey 1: Register Company A (Acme Global)', async () => {
-    const uniqueEmail = `sarah.acme.${Date.now()}@example.com`;
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send({
         companyName: 'Acme Test Corp',
         companySlug: `acme-test-${Date.now()}`,
         fullName: 'Sarah Test Owner',
-        email: uniqueEmail,
-        password: 'Password123!'
+        email: orgAEmail,
+        password: orgAPassword
       });
 
     expect(res.status).toBe(201);
@@ -50,18 +63,17 @@ describe('Garaa B2B Platform Comprehensive Test Suite', () => {
   });
 
   it('3. Journey 2: Log in with newly registered company credentials', async () => {
-    // Seeded admin user login
     const res = await request(app)
       .post('/api/v1/auth/login')
       .send({
-        email: 'admin@garaa.internal',
-        password: 'Garaa@2026!'
+        email: orgAEmail,
+        password: orgAPassword
       });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.token).toBeDefined();
-    expect(res.body.data.user.systemRole).toBe('PLATFORM_ADMIN');
+    expect(res.body.data.user.systemRole).toBe('USER');
   });
 
   it('4. Register Company B (Separate Tenant)', async () => {
@@ -453,10 +465,11 @@ describe('Garaa B2B Platform Comprehensive Test Suite', () => {
     const adminTokenRes = await request(app)
       .post('/api/v1/auth/login')
       .send({
-        email: 'admin@garaa.internal',
-        password: 'Garaa@2026!'
+        email: adminEmail,
+        password: adminPassword
       });
 
+    expect(adminTokenRes.status).toBe(200);
     const adminToken = adminTokenRes.body.data.token;
 
     const overviewRes = await request(app)

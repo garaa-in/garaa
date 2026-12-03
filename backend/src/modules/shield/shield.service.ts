@@ -43,11 +43,12 @@ const CATEGORY_MAP: Record<string, 'Malicious Activity' | 'Suspicious Login' | '
 
 export class ShieldService {
   /**
-   * Ensure default baseline indicators and security events exist for newly connected orgs
+   * Seed sample events for the public demonstration workspace
    */
   async ensureBaselineData(organizationId?: string): Promise<void> {
+    if (organizationId) return;
     const existingCount = await prisma.shieldSecurityEvent.count({
-      where: organizationId ? { organizationId } : undefined
+      where: { organizationId: organizationId ?? null }
     });
 
     if (existingCount > 0) return;
@@ -113,7 +114,7 @@ export class ShieldService {
 
     // Baseline Incidents
     const existingIncidents = await prisma.shieldIncident.count({
-      where: organizationId ? { organizationId } : undefined
+      where: { organizationId: organizationId ?? null }
     });
     if (existingIncidents === 0) {
       await prisma.shieldIncident.createMany({
@@ -211,7 +212,7 @@ export class ShieldService {
 
     // Baseline Integrations
     const existingInteg = await prisma.shieldIntegration.count({
-      where: organizationId ? { organizationId } : undefined
+      where: { organizationId: organizationId ?? null }
     });
     if (existingInteg === 0) {
       const defaultCategories = [
@@ -240,7 +241,7 @@ export class ShieldService {
     await this.ensureBaselineData(organizationId);
 
     const sinceDate = new Date(Date.now() - rangeHours * 3600 * 1000);
-    const whereOrg = organizationId ? { organizationId } : {};
+    const whereOrg = { organizationId: organizationId ?? null };
 
     const [events, openIncidentsCount, resolvedIncidentsCount] = await Promise.all([
       prisma.shieldSecurityEvent.findMany({
@@ -719,7 +720,7 @@ export class ShieldService {
       timestamp: { gte: sinceDate }
     };
 
-    if (organizationId) where.organizationId = organizationId;
+    where.organizationId = organizationId ?? null;
     if (severity) where.severity = severity;
     if (source) where.source = source;
 
@@ -770,7 +771,7 @@ export class ShieldService {
     await this.ensureBaselineData(organizationId);
 
     const allEvents = await prisma.shieldSecurityEvent.findMany({
-      where: organizationId ? { organizationId } : undefined,
+      where: { organizationId: organizationId ?? null },
       orderBy: { timestamp: 'asc' }
     });
 
@@ -853,7 +854,7 @@ export class ShieldService {
   async getIncidents(organizationId?: string) {
     await this.ensureBaselineData(organizationId);
     const incidents = await prisma.shieldIncident.findMany({
-      where: organizationId ? { organizationId } : undefined,
+      where: { organizationId: organizationId ?? null },
       orderBy: { createdAt: 'desc' }
     });
 
@@ -890,7 +891,7 @@ export class ShieldService {
 
   async updateIncident(organizationId: string | undefined, incidentNumber: string, data: { status?: string; owner?: string; resolution?: string; note?: string }) {
     const inc = await prisma.shieldIncident.findUnique({
-      where: { incidentNumber }
+      where: { incidentNumber, organizationId: organizationId ?? null }
     });
     if (!inc) throw new Error('Incident not found');
 
@@ -906,7 +907,7 @@ export class ShieldService {
     }
 
     const updated = await prisma.shieldIncident.update({
-      where: { incidentNumber },
+      where: { incidentNumber, organizationId: organizationId ?? null },
       data: {
         status: data.status || inc.status,
         owner: data.owner || inc.owner,
@@ -923,7 +924,7 @@ export class ShieldService {
   async getInvestigations(organizationId?: string) {
     await this.ensureBaselineData(organizationId);
     const invs = await prisma.shieldInvestigation.findMany({
-      where: organizationId ? { organizationId } : undefined,
+      where: { organizationId: organizationId ?? null },
       include: { notes: { orderBy: { createdAt: 'asc' } } },
       orderBy: { createdAt: 'desc' }
     });
@@ -968,7 +969,7 @@ export class ShieldService {
 
   async addInvestigationNote(organizationId: string | undefined, invNumber: string, content: string, authorName = 'Security Analyst') {
     const inv = await prisma.shieldInvestigation.findUnique({
-      where: { investigationNumber: invNumber }
+      where: { investigationNumber: invNumber, organizationId: organizationId ?? null }
     });
     if (!inv) throw new Error('Investigation not found');
 
@@ -984,7 +985,7 @@ export class ShieldService {
 
   async updateInvestigationStatus(organizationId: string | undefined, invNumber: string, status: string) {
     const inv = await prisma.shieldInvestigation.update({
-      where: { investigationNumber: invNumber },
+      where: { investigationNumber: invNumber, organizationId: organizationId ?? null },
       data: { status }
     });
     return inv;
@@ -1014,6 +1015,7 @@ export class ShieldService {
       indicators.map(async ind => {
         const internalOccurrences = await prisma.shieldSecurityEvent.count({
           where: {
+            organizationId: organizationId ?? null,
             OR: [
               { ip: ind.value },
               { message: { contains: ind.value } }
@@ -1043,7 +1045,7 @@ export class ShieldService {
   async getIntegrations(organizationId?: string) {
     await this.ensureBaselineData(organizationId);
     const list = await prisma.shieldIntegration.findMany({
-      where: organizationId ? { organizationId } : undefined,
+      where: { organizationId: organizationId ?? null },
       orderBy: { name: 'asc' }
     });
     return list;
@@ -1085,7 +1087,7 @@ export class ShieldService {
    */
   async getApiKeys(organizationId?: string) {
     const keys = await prisma.shieldApiKey.findMany({
-      where: organizationId ? { organizationId } : undefined,
+      where: { organizationId: organizationId ?? null },
       orderBy: { createdAt: 'desc' }
     });
     return keys.map(k => ({
@@ -1126,7 +1128,7 @@ export class ShieldService {
 
   async revokeApiKey(organizationId: string | undefined, keyId: string) {
     return await prisma.shieldApiKey.update({
-      where: { id: keyId },
+      where: { id: keyId, organizationId: organizationId ?? null },
       data: { revokedAt: new Date() }
     });
   }
@@ -1138,7 +1140,7 @@ export class ShieldService {
     const sinceDate = new Date(Date.now() - rangeHours * 3600 * 1000);
     const events = await prisma.shieldSecurityEvent.findMany({
       where: {
-        ...(organizationId ? { organizationId } : {}),
+        organizationId: organizationId ?? null,
         timestamp: { gte: sinceDate }
       },
       orderBy: { timestamp: 'desc' }

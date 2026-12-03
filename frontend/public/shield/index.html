@@ -638,6 +638,7 @@ function ingest(){
     try {
       const res = await fetch('/api/v1/shield/logs/raw', {
         method: 'POST',
+        signal: AbortSignal.timeout(12000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rawLogs, host, source })
       });
@@ -652,7 +653,7 @@ function ingest(){
       await syncBackendData();
       shell(cur || 'logs');
     } catch(err) {
-      $('#ie2').textContent = 'Error: ' + err.message;
+      $('#ie2').textContent = err.name === 'TimeoutError' ? 'The Shield API did not respond. Your logs are still here. Check Log Explorer before retrying.' : 'Error: ' + err.message;
       btn.textContent = '⚡ Analyze & Ingest into Supabase';
       btn.disabled = false;
     }
@@ -678,33 +679,19 @@ let was=false;function mode(){const h=location.hash,a=h.startsWith('#/');documen
 
 async function syncBackendData(){
   try {
-    const ovRes = await fetch('/api/v1/shield/overview');
-    if (ovRes.ok) {
-      const ov = await ovRes.json();
-      if (ov.success && ov.data) {
-        window.__shieldOverview = ov.data;
-        if (ov.data.recentEvents && ov.data.recentEvents.length) {
-          ov.data.recentEvents.forEach(re => {
-            if (!S.events.find(x => x.id === re.id)) {
-              S.events.unshift({
-                id: re.id,
-                ts: new Date(re.timestamp).getTime(),
-                type: re.type,
-                ip: re.ip,
-                host: re.host,
-                sev: re.severity,
-                desc: re.details || re.type
-              });
-            }
-          });
-          sv('gs_ev', S.events);
-        }
+    const response = await fetch('/api/v1/shield/logs?range=720&limit=200', {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (response.ok) {
+      const result = await response.json();
+      if (result.success && Array.isArray(result.data?.events)) {
+        S.ing = result.data.events;
       }
     }
-  } catch(e) { console.warn('Shield overview sync error:', e); }
+  } catch(e) { console.warn('Shield logs sync error:', e); }
 
   try {
-    const incRes = await fetch('/api/v1/shield/incidents');
+    const incRes = await fetch('/api/v1/shield/incidents', { signal: AbortSignal.timeout(8000) });
     if (incRes.ok) {
       const inc = await incRes.json();
       if (inc.success && inc.data && inc.data.length) {
@@ -723,7 +710,7 @@ async function syncBackendData(){
   } catch(e) { console.warn('Shield incidents sync error:', e); }
 
   try {
-    const invRes = await fetch('/api/v1/shield/investigations');
+    const invRes = await fetch('/api/v1/shield/investigations', { signal: AbortSignal.timeout(8000) });
     if (invRes.ok) {
       const inv = await invRes.json();
       if (inv.success && inv.data && inv.data.length) {
@@ -741,7 +728,7 @@ async function syncBackendData(){
   } catch(e) { console.warn('Shield investigations sync error:', e); }
 
   try {
-    const intRes = await fetch('/api/v1/shield/integrations');
+    const intRes = await fetch('/api/v1/shield/integrations', { signal: AbortSignal.timeout(8000) });
     if (intRes.ok) {
       const ints = await intRes.json();
       if (ints.success && ints.data) {
@@ -762,7 +749,14 @@ async function syncBackendData(){
     } catch(e){}
   }
 }
-addEventListener('load', () => setTimeout(syncBackendData, 100));
+let backendSyncStarted = false;
+function startBackendSync(){
+  if (backendSyncStarted || !location.hash.startsWith('#/')) return;
+  backendSyncStarted = true;
+  syncBackendData();
+}
+addEventListener('hashchange', startBackendSync);
+addEventListener('load', startBackendSync);
 
 addEventListener('hashchange',mode);mode();})();</script>
 <!-- Security & Licensing Warning Modal (Triggered on Ctrl+U / Inspection) -->
