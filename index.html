@@ -1422,8 +1422,8 @@ a.zx-b:hover span{transform:rotate(45deg);background:#0a0a0a;color:#fff}
 
 /* ===== desktop: every landing section is one full screen and snaps into place ===== */
 @media (min-width:1024px) and (min-height:600px){
-html:has(.zl){scroll-snap-type:y mandatory}
-.zl-hero,#zl-explore,#zl-features,#zl-how,#zl-about,#zl-plans,#zl-reviews,#zl-creator{min-height:100vh;scroll-snap-align:start;scroll-snap-stop:always}
+html:has(.zl){scroll-padding-top:76px}
+.zl-hero,#zl-explore,#zl-features,#zl-how,#zl-about,#zl-plans,#zl-reviews,#zl-creator{min-height:100vh}
 @supports (height:100dvh){.zl-hero,#zl-explore,#zl-features,#zl-how,#zl-about,#zl-plans,#zl-reviews,#zl-creator{min-height:100dvh}}
 #zl-explore,#zl-about{padding-top:84px!important;padding-bottom:36px!important;align-content:center}
 #zl-explore h2,#zl-about h2{font-size:clamp(44px,min(7vw,13vh),110px)}
@@ -1680,6 +1680,7 @@ html body button.zl-btn.zl-btn-shield-hero i::before,
   cursor: pointer;
 }
 
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto !important; } }
 .crivex-return:hover { background: #e1e9fc; }
 .crivex-return:focus-visible { outline: 3px solid #5579d2; outline-offset: 3px; }
 </style>

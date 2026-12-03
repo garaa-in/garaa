@@ -211,7 +211,7 @@ nav{transition:transform .6s var(--e)}nav.hide{transform:translateY(-120%)}.nb{t
 .tabs button{position:relative}.tabs button:active{transform:scale(.95)}
 .card:active{transform:scale(.985)}
 .mb{animation:none;transform:translateY(24px) scale(.96);transition:transform .6s var(--sp)}.modal.open .mb{transform:none}
-@media(prefers-reduced-motion:reduce){#ld{display:none}.sw span,.vis,.hero *{opacity:1!important;transform:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#ld{display:none}.sw span,.vis,.hero *{opacity:1!important;transform:none!important}}
 .intro-done .hero .row .btn{transition:transform .4s var(--e),color .4s!important;transition-delay:0s!important}.intro-done .hero .chips span{transition-delay:0s!important}.pane svg.fade{width:100%;height:auto;max-height:340px;justify-self:center}.app-mode #ld{display:none!important}
 </style>
 <script>
@@ -423,7 +423,45 @@ const INTEG=[['Servers','Linux / Windows agents'],['Applications','App log forwa
 const NAV=[['overview','Overview'],['threats','Threat Monitoring'],['reconstruction','Threat Reconstruction'],['logs','Log Explorer'],['investigations','Investigations'],['incidents','Incidents'],['intel','Threat Intelligence'],['integrations','Integrations'],['reports','Reports'],['settings','Team & Settings']];
 // ---------- STATE ----------
 const S={range:1,sort:{k:'ts',d:-1},q:'',sev:'',src:'',inv:ld('gs_inv',[]),inc:ld('gs_inc',INC0),team:ld('gs_team',null),conn:ld('gs_conn',{}),set:ld('gs_set',{org:'',n1:true,n2:true,n3:false}),ing:ld('gs_ing',[]),rip:A};
-const defaultAdmin={email:'secops@garaa.shield',name:'Parth Vijay Gidde (SecOps)'},defaultOrg={name:'GARAA Enterprise Systems',size:'100+',first:'Production Cluster'};if(!ld('gs_session',null))sv('gs_session',defaultAdmin);if(!ld('gs_org',null))sv('gs_org',defaultOrg);const user=()=>ld('gs_session',defaultAdmin)||defaultAdmin,org=()=>ld('gs_org',defaultOrg)||defaultOrg,all=()=>S.ing.concat(EV);
+const defaultAdmin={email:'secops@garaa.shield',name:'Parth Vijay Gidde (SecOps)'},defaultOrg={name:'GARAA Enterprise Systems',size:'100+',first:'Production Cluster'};if(!ld('gs_session',null))sv('gs_session',defaultAdmin);if(!ld('gs_org',null))sv('gs_org',defaultOrg);const user=()=>ld('gs_session',defaultAdmin)||defaultAdmin,org=()=>ld('gs_org',defaultOrg)||defaultOrg,all=()=>ld('gs_signin_sample',{}).events?.concat(S.ing,EV) ?? S.ing.concat(EV);
+const sampleId='SAMPLE-SIGNINS';
+function runSignInSample(){
+  const started=Date.now(), ip='192.0.2.91', user='sample-operator', host='sample-signin';
+  const events=Array.from({length:5},(_,index)=>({
+    id:sampleId+'-'+(index+1),
+    ts:started-(5-index)*30000,
+    type:'Failed login',
+    sev:'Medium',
+    src:'Sample sign-in logs',
+    ip,host,user,
+    msg:'Sample sign-in failed for '+user
+  }));
+  const failures=events.filter(event=>event.type==='Failed login'&&event.user===user&&event.ts>=started-5*MIN);
+  const alert=failures.length>=5 ? {
+    id:sampleId+'-ALERT', ts:started, type:'Repeated failed sign-ins', sev:'High',
+    src:'Sample sign-in logs', ip,host,user,
+    evidenceIds:failures.map(event=>event.id),
+    msg:failures.length+' failed sign-ins for '+user+' within five minutes.'
+  } : null;
+  sv('gs_signin_sample',{events:alert?[alert,...events]:events});
+  if(alert){
+    S.inc=S.inc.filter(incident=>incident.id!==sampleId);
+    S.inc.unshift({
+      id:sampleId,title:alert.type,sev:alert.sev,status:'Open',owner:'Unassigned',ip,
+      evidenceIds:alert.evidenceIds,hist:[alert.msg+' Generated from synthetic events.']
+    });
+    sv('gs_inc',S.inc);
+  }
+  showSignInEvidence();
+}
+
+function showSignInEvidence(){
+  S.q=sampleId;
+  S.sev='';
+  S.src='';
+  if(cur==='logs')shell('logs');
+  else location.hash='#/logs';
+}
 const inR=e=>e.ts>NOW-RD[S.range]*864e5,fmt=t=>new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const chip=s=>`<span class="chip ${esc(s)}">${esc(s)}</span>`,demo='<span class="demo">Sample data</span>';
 // ---------- ROUTER ----------
@@ -464,8 +502,8 @@ const rel=t=>{const x=Math.max(1,Math.round((NOW-t)/1000));return x<60?x+'s ago'
 function line(vals,w=560,h=150){const mx=Math.max(...vals,1),p=vals.map((v,i)=>[10+i*(w-20)/Math.max(vals.length-1,1),h-12-(v/mx)*(h-30)]);return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Threat activity"><path d="M${p.map(x=>x.join(',')).join('L')}" fill="none" stroke="#14161b" stroke-width="2"/>${p.map((x,i)=>`<circle cx="${x[0]}" cy="${x[1]}" r="5" fill="#fff" stroke="#14161b"><title>${vals[i]} events</title></circle>`).join('')}</svg>`}
 function sevBars(ev){return ['Critical','High','Medium','Low'].map(s=>{const n=ev.filter(e=>e.sev===s).length;return `<div style="margin:10px 0"><div class="row"><span class="f">${s}</span><b>${n}</b></div><div class="bar"><i style="width:${ev.length?n/ev.length*100:0}%"></i></div></div>`}).join('')}
 const evRow=e=>`<tr data-id="${e.id}" data-s="${e.sev}" class="${e.live&&NOW-e.ts<4000?'nw':''}"><td>${fmt(e.ts)}</td><td>${chip(e.sev)}</td><td>${esc(e.type)}</td><td>${esc(e.src)}</td><td>${esc(e.ip)}</td><td>${esc(e.host)}</td></tr>`;
-function evDrawer(id){const e=all().find(x=>x.id===id);if(!e)return;drawer(`<h2>${esc(e.type)}</h2>${chip(e.sev)}<table style="margin-top:14px">${['id','ts','src','ip','host','user','msg'].map(k=>`<tr><td class="m">${k}</td><td>${esc(k==='ts'?fmt(e[k]):e[k])}</td></tr>`).join('')}</table><div class="row" style="margin-top:16px"><button class="btn s" data-rc="${esc(e.ip)}">Reconstruct from this IP</button><button class="btn s" data-at="${e.id}">Attach to investigation</button></div>`);
- $('#drb').onclick=x=>{const r=x.target.dataset.rc,a=x.target.dataset.at;if(r){S.rip=r;$('#dr').classList.remove('o');location.hash='#/reconstruction'}if(a)attach(a)}}
+function evDrawer(id){const e=all().find(x=>x.id===id);if(!e)return;drawer(`<h2>${esc(e.type)}</h2>${chip(e.sev)}<table style="margin-top:14px">${['id','ts','src','ip','host','user','msg'].map(k=>`<tr><td class="m">${k}</td><td>${esc(k==='ts'?fmt(e[k]):e[k])}</td></tr>`).join('')}</table><div class="row" style="margin-top:16px"><button class="btn s" data-rc="${esc(e.ip)}">Reconstruct from this IP</button><button class="btn s" data-at="${e.id}">Attach to investigation</button>${e.evidenceIds?'<button class="btn p s" id="open-signin-incident">Open sample incident</button>':''}</div>`);
+ $('#drb').onclick=x=>{const r=x.target.dataset.rc,a=x.target.dataset.at;if(r){S.rip=r;$('#dr').classList.remove('o');location.hash='#/reconstruction'}if(a)attach(a);if(x.target.id==='open-signin-incident'){location.hash='#/incidents';if(cur==='incidents')incDrawer(sampleId,()=>shell('incidents'));else addEventListener('hashchange',()=>incDrawer(sampleId,()=>shell('incidents')),{once:true})}}}
 function attach(id){if(!S.inv.length)return toast('Create an investigation first');const i=S.inv[0];if(!i.ev.includes(id))i.ev.push(id);sv('gs_inv',S.inv);toast('Attached to '+i.id)}
 function table(rows,empty){const k=S.sort.k,d=S.sort.d;rows=[...rows].sort((a,b)=>(a[k]>b[k]?1:-1)*d);return `<div class="sc"><table><thead><tr>${[['ts','Time'],['sev','Severity'],['type','Event'],['src','Source'],['ip','IP'],['host','Host']].map(c=>`<th data-s="${c[0]}">${c[1]}${S.sort.k===c[0]?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(evRow).join('')}</tbody></table></div>${rows.length?'':`<div class="empty">${empty}</div>`}`}
 // ---------- CORRELATION ----------
@@ -491,7 +529,7 @@ overview(){const ev=all().filter(inR),d=RD[S.range]*864e5,B=12,open=S.inc.filter
  <div class="card c5"><h2>Security overview</h2><div class="row"><div style="text-align:center"><svg viewBox="0 0 120 70" width="150"><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="rgba(13,14,18,.1)" stroke-width="9" stroke-linecap="round"/><path d="M10 62A50 50 0 0 1 110 62" fill="none" stroke="#14161b" stroke-width="9" stroke-linecap="round" stroke-dasharray="${ps*1.57} 157"/></svg><div class="big" style="margin-top:-30px">${ps}%</div><div class="sm m">Overall security score</div><span class="chip ok">Healthy</span></div><div class="f">${['Threat detection','Response systems','Data protection','Network security'].map(x=>`<p class="sm" style="margin:8px 0"><span style="color:var(--g)">✓</span> ${x}</p>`).join('')}</div></div></div></div>`},
 threats(){const ev=all().filter(inR).filter(e=>e.sev!=='Low');return `<div class="card"><p class="m sm" style="margin-bottom:10px">Medium severity and above. Click a row for details.</p>${table(ev,'Nothing suspicious in this range.')}</div>`},
 logs(){const q=S.q.toLowerCase(),ev=all().filter(inR).filter(e=>(!S.sev||e.sev===S.sev)&&(!S.src||e.src===S.src)&&(!q||JSON.stringify(e).toLowerCase().includes(q)));
- return `<div class="card"><div class="row" style="margin-bottom:14px"><input class="f" id="lq" placeholder="Filter by IP, host, user, text" value="${esc(S.q)}"><select id="ls" style="width:auto"><option value="">All severities</option>${['Critical','High','Medium','Low'].map(s=>`<option ${S.sev===s?'selected':''}>${s}</option>`).join('')}</select><select id="lo" style="width:auto"><option value="">All sources</option>${[...new Set(all().map(e=>e.src))].map(s=>`<option ${S.src===s?'selected':''}>${s}</option>`).join('')}</select><button class="btn p s" id="ing">+ Ingest Real Logs</button></div>${table(ev,'No logs match these filters. Clear a filter or widen the date range.')}<p class="sm m" style="margin-top:10px">${ev.length} events</p></div>`},
+ return `<div class="card"><div class="row" style="margin-bottom:14px"><input class="f" id="lq" placeholder="Filter by IP, host, user, text" value="${esc(S.q)}"><select id="ls" style="width:auto"><option value="">All severities</option>${['Critical','High','Medium','Low'].map(s=>`<option ${S.sev===s?'selected':''}>${s}</option>`).join('')}</select><select id="lo" style="width:auto"><option value="">All sources</option>${[...new Set(all().map(e=>e.src))].map(s=>`<option ${S.src===s?'selected':''}>${s}</option>`).join('')}</select><button class="btn s" id="run-signin-sample">Run sign-in sample</button><button class="btn p s" id="ing">+ Ingest Real Logs</button></div>${S.q===sampleId?'<p class="sm m" style="margin-bottom:12px">Sample data stored in this browser. Open the alert to review the evidence.</p>':''}${table(ev,'No logs match these filters. Clear a filter or widen the date range.')}<p class="sm m" style="margin-top:10px">${ev.length} events</p></div>`},
 reconstruction(){const ips=[...new Set(all().map(e=>e.ip))].filter(ip=>all().filter(e=>e.ip===ip).length>=2),tl=correlate(S.rip);
  const stg=[...new Set(tl.map(e=>STAGE[e.type]).filter(Boolean))],hosts=[...new Set(tl.map(e=>e.host))];
  return `<div class="grid"><div class="card c4"><h2>Start from a source</h2><label>Source IP</label><select id="rip">${ips.map(i=>`<option ${i===S.rip?'selected':''}>${i}</option>`).join('')}</select><p class="sm m" style="margin-top:14px">Events are linked by shared source IP, the account used, and hosts the activity touched. Each step shows why it was linked.</p>${tl.length?`<h2 style="margin-top:20px">Findings</h2><p class="sm">${tl.length} related events across ${hosts.length} systems (${hosts.map(esc).join(', ')}).</p><p class="sm" style="margin-top:8px">Stages seen: ${stg.map(esc).join(' → ')||'none'}.</p><p class="sm m" style="margin-top:8px">${stg.includes('Lateral movement')?'Movement between systems suggests the first host was not the only one affected.':'No movement between systems found.'} These are indicators from sample data, not confirmed detections.</p><div class="row" style="margin-top:14px"><button class="btn p s" id="mk">Open investigation</button></div>`:''}</div>
@@ -514,6 +552,7 @@ function bind(p){const pg=$('#pg'),redo=()=>shell(p);
   if(D.vt){S.rip=D.vt;location.hash='#/reconstruction'}
   if(D.nn!==undefined){const v=$('#nn'+D.nn).value.trim();if(v){S.inv[D.nn].notes.push(v);sv('gs_inv',S.inv);redo()}}
   if(D.sw){S.set[D.sw]=!S.set[D.sw];sv('gs_set',S.set);redo()}
+  if(t.id==='run-signin-sample')return runSignInSample();
   if(D.co)wizard(D.co);
   if(D.rp)report(...D.rp.split('|'));
   const ic=t.closest('[data-ic]');if(ic)incDrawer(ic.dataset.ic,redo);
@@ -528,8 +567,9 @@ function bind(p){const pg=$('#pg'),redo=()=>shell(p);
   if(D.vs){S.inv[D.vs].status=t.value;sv('gs_inv',S.inv);toast('Status updated')}
   if(D.rl){S.team=S.team||[{n:user().name,e:user().email,r:'Owner'}];S.team[D.rl].r=t.value;sv('gs_team',S.team);toast('Role updated')}};
  pg.oninput=e=>{if(e.target.id==='lq'){S.q=e.target.value;clearTimeout(S.tm);S.tm=setTimeout(()=>{redo()},400)}if(e.target.id==='iq'){S.iq=e.target.value;clearTimeout(S.tm);S.tm=setTimeout(redo,300)}}}
-function incDrawer(id,redo){const i=S.inc.find(x=>x.id===id);drawer(`<h2>${i.id} · ${esc(i.title)}</h2>${chip(i.sev)}<label>Status</label><select id="is">${['Open','Investigating','Resolved'].map(s=>`<option ${i.status===s?'selected':''}>${s}</option>`).join('')}</select><label>Assignee</label><select id="io">${['Unassigned','S. Lee','M. Ortiz','J. Patel'].map(s=>`<option ${i.owner===s?'selected':''}>${s}</option>`).join('')}</select><h2 style="margin-top:20px">History</h2>${i.hist.map(h=>`<p class="sm">• ${esc(h)}</p>`).join('')}<div class="row" style="margin-top:14px"><button class="btn s p" id="isv">Save changes</button><button class="btn s" data-x="1" id="irc">View timeline</button></div>`);
- $('#isv').onclick=()=>{if(i.status!==$('#is').value)i.hist.push('Status: '+i.status+' → '+$('#is').value);if(i.owner!==$('#io').value)i.hist.push('Assigned to '+$('#io').value);i.status=$('#is').value;i.owner=$('#io').value;sv('gs_inc',S.inc);$('#dr').classList.remove('o');redo()};$('#irc').onclick=()=>{S.rip=i.ip;$('#dr').classList.remove('o');location.hash='#/reconstruction'}}
+function incDrawer(id,redo){const i=S.inc.find(x=>x.id===id);drawer(`<h2>${i.id} · ${esc(i.title)}</h2>${chip(i.sev)}<label>Status</label><select id="is">${['Open','Investigating','Resolved'].map(s=>`<option ${i.status===s?'selected':''}>${s}</option>`).join('')}</select><label>Assignee</label><select id="io">${['Unassigned','S. Lee','M. Ortiz','J. Patel'].map(s=>`<option ${i.owner===s?'selected':''}>${s}</option>`).join('')}</select><label for="incident-note">Add a note</label><input id="incident-note"><h2 style="margin-top:20px">History</h2>${i.hist.map(h=>`<p class="sm">• ${esc(h)}</p>`).join('')}<div class="row" style="margin-top:14px"><button class="btn s p" id="isv">Save changes</button><button class="btn s" data-x="1" id="irc">View timeline</button>${i.evidenceIds?'<button class="btn s" id="signin-evidence">View sample logs</button>':''}</div>`);
+ if(i.evidenceIds)$('#signin-evidence').onclick=()=>{$('#dr').classList.remove('o');showSignInEvidence()};
+ $('#isv').onclick=()=>{const note=$('#incident-note').value.trim();if(note)i.hist.push(note);if(i.status!==$('#is').value)i.hist.push('Status: '+i.status+' → '+$('#is').value);if(i.owner!==$('#io').value)i.hist.push('Assigned to '+$('#io').value);i.status=$('#is').value;i.owner=$('#io').value;sv('gs_inc',S.inc);$('#dr').classList.remove('o');redo()};$('#irc').onclick=()=>{S.rip=i.ip;$('#dr').classList.remove('o');location.hash='#/reconstruction'}}
 const SAMPLE_LOGS = {
   ssh: `Oct 31 16:10:02 web-prod-01 sshd[14221]: Failed password for invalid user admin from 194.26.29.112 port 43922 ssh2
 Oct 31 16:10:05 web-prod-01 sshd[14225]: Failed password for root from 194.26.29.112 port 43930 ssh2
@@ -623,17 +663,17 @@ function report(n,f){const ev=all().filter(inR),rows=ev.map(e=>({id:e.id,time:ne
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:f==='json'?'application/json':'text/csv'}));a.download=n.toLowerCase().replace(/ /g,'-')+'.'+f;a.click();toast('Exported '+n)}
 // ---------- LIVE DEMO ENGINE (simulated events, not real detections) ----------
 const TT={'Malware blocked':'Malicious Activity','Privilege escalation':'Malicious Activity','Large outbound transfer':'Malicious Activity','SMB admin share access':'Malicious Activity','Port scan':'Malicious Activity','Failed login':'Suspicious Login','Login success':'Suspicious Login'};
-const LIVE={on:true,n:0,feed:[],q:[]},rp=a=>a[Math.floor(Math.random()*a.length)];
+const LIVE={on:false,n:0,feed:[],q:[]},rp=a=>a[Math.floor(Math.random()*a.length)];
 function mkChain(){const ip='203.0.113.'+(60+Math.floor(Math.random()*150)),u=rp(USERS),h=rp(HOSTS.slice(0,4));return ch.map(c=>({type:c[1],sev:c[2],src:c[3],ip:c[4]===A?ip:c[4],host:c[5]==='web-01'?h:c[5],user:c[6]==='-'?'-':u,msg:c[7],root:ip}))}
 function analyze(e){const x=INTEL.find(i=>i.v===e.ip);if(x)return 'matches demo indicator '+x.v;if(STAGE[e.type]&&e.sev!=='Low'){const n=correlate(e.root||e.ip).length;return (n>1?'linked to '+n+' related events · ':'')+STAGE[e.type]}return e.sev==='High'?'flagged high severity':'baseline activity, no action'}
-function strip(){const el=$('#lv');if(!el)return;el.innerHTML=`<div class="row"><b class="f"><i class="dot"></i>GARAA Shield Live Telemetry & Ingestion Engine</b><span class="sm m">${LIVE.n} analysed this session</span><button class="btn s" id="lvp">${LIVE.on?'Pause':'Resume'}</button></div>`+LIVE.feed.slice(0,3).map(e=>`<div class="sm" style="margin-top:6px">${chip(e.sev)} ${esc(e.type)} · ${esc(e.ip)} → ${esc(e.host)} <span class="m">· ${esc(e.verdict)}</span></div>`).join('')+(LIVE.feed.length?'':'<p class="sm m" style="margin-top:6px">Waiting for the first event…</p>')}
+function strip(){const el=$('#lv');if(!el)return;el.innerHTML=`<div class="row"><b class="f"><i class="dot"></i>Simulated telemetry</b><span class="sm m">${LIVE.n} analysed this session</span><button class="btn s" id="lvp">${LIVE.on?'Pause':'Resume'}</button></div>`+LIVE.feed.slice(0,3).map(e=>`<div class="sm" style="margin-top:6px">${chip(e.sev)} ${esc(e.type)} · ${esc(e.ip)} → ${esc(e.host)} <span class="m">· ${esc(e.verdict)}</span></div>`).join('')+(LIVE.feed.length?'':'<p class="sm m" style="margin-top:6px">Resume to show simulated events.</p>')}
 function tick(){if(!LIVE.on)return;NOW=Date.now();if(!LIVE.q.length&&Math.random()<.07)LIVE.q=mkChain();let e;if(LIVE.q.length)e=LIVE.q.shift();else{const n=rp(NOISE);e={type:n[0],sev:n[1],src:n[2],ip:'198.51.100.'+Math.floor(rnd()*60+1),host:rp(HOSTS),user:rp(USERS),msg:n[0]+' observed'}}
  e.id='LV-'+(++LIVE.n);e.ts=NOW;e.live=1;e.verdict=analyze(e);EV.unshift(e);EV.length=Math.min(EV.length,1500);LIVE.feed.unshift(e);LIVE.feed.length=Math.min(LIVE.feed.length,6);
  if(e.type==='Large outbound transfer'){const id='INC-'+(1043+S.inc.length);S.inc.unshift({id,title:'Suspected compromise of '+e.user,sev:'Critical',status:'Open',owner:'Unassigned',ip:e.root,hist:['Opened by live correlation (demo)']});sv('gs_inc',S.inc);toast('New critical incident '+id)}
  strip();if(!cur||$('#dr.o')||/INPUT|SELECT|TEXTAREA/.test((R.activeElement?R.activeElement.tagName:'')))return;if(['overview','threats','logs','reconstruction','incidents'].includes(cur)){const pg=$('#pg');if(pg&&!pg.querySelector('.sk'))pg.innerHTML=PAGES[cur]()}}
 R.addEventListener('click',e=>{const t=e.target;if(t.id==='lvp'){LIVE.on=!LIVE.on;strip()}if(t.id==='upg')toast('Plans are not available in this demo');if(t.dataset&&t.dataset.rg!==undefined&&cur){S.range=+t.dataset.rg;shell(cur)}});
 setInterval(tick,1000);
-let was=false;function mode(){const h=location.hash,a=h.startsWith('#/');document.body.classList.toggle('app-mode',a);if(a){was=true;route()}else{cur=null;if(was){was=false;scrollTo(0,0)}const t=h.length>1&&document.getElementById(h.slice(1));if(t)setTimeout(()=>t.scrollIntoView({behavior:'smooth'}),40)}}
+let was=false;function mode(){const h=location.hash,a=h.startsWith('#/');document.body.classList.toggle('app-mode',a);if(a){was=true;route()}else{cur=null;if(was){was=false;scrollTo(0,0)}const t=h.length>1&&document.getElementById(h.slice(1));if(t)setTimeout(()=>t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}),40)}}
 
 async function syncBackendData(){
   try {
@@ -667,15 +707,15 @@ async function syncBackendData(){
     if (incRes.ok) {
       const inc = await incRes.json();
       if (inc.success && inc.data && inc.data.length) {
-        S.inc = inc.data.map(i => ({
+        S.inc = S.inc.filter(i => i.id === sampleId).concat(inc.data.map(i => ({
           id: i.id,
           title: i.title,
-          sev: i.severity,
+          sev: i.sev,
           status: i.status,
-          ts: new Date(i.timestamp).getTime(),
-          owner: i.assignee || 'SecOps',
-          notes: i.notes || []
-        }));
+          ts: new Date(i.createdAt).getTime(),
+          owner: i.owner || 'Unassigned',
+          ip: i.ip, hist: i.hist || []
+        })));
         sv('gs_inc', S.inc);
       }
     }
