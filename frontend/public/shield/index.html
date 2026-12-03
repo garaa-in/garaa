@@ -154,6 +154,27 @@ footer{padding:30px 0 46px;color:var(--m);font-size:13px}.fw{display:flex;justif
 /* ===== v10 motion ===== */
 :root{--sp:cubic-bezier(.34,1.56,.64,1)}
 section{scroll-margin-top:70px}
+.crivex-home {
+  position: fixed;
+  z-index: 79;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #b8c0d0;
+  border-radius: 999px;
+  background: #f8faff;
+  color: #142855;
+  font: 650 14px/1 system-ui, sans-serif;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(16, 26, 50, .16);
+}
+
+.crivex-home:hover { background: #e6edff; }
+.crivex-home:focus-visible { outline: 3px solid #5579d2; outline-offset: 3px; }
+body.app-mode > a.crivex-home { display: inline-flex !important; }
 #ld{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:linear-gradient(180deg,#f2f3f5,#d9dbe0);transition:transform 1s var(--e),opacity .5s .6s;will-change:transform}
 #ld.off{transform:translateY(-100%);opacity:0;pointer-events:none}
 #ld div{display:grid;justify-items:center;gap:20px;transition:transform .8s var(--e),opacity .4s}#ld.off div{transform:translateY(-30px);opacity:0}
@@ -203,7 +224,13 @@ window.CRIVEX_API_URL = (window.location.hostname === 'localhost' || window.loca
 })();
 </script>
 
-</head><body><div id="ld"><div><svg viewBox="0 0 32 36" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M16 2 3 7v10c0 9 6 15 13 17 7-2 13-8 13-17V7z"/><path d="M16 12v12M10 15l6 4 6-4"/></svg><b>GARAA SHIELD</b><i></i></div></div><div id="pg"></div>
+</head><body><a class="crivex-home" href="/">&#8592; Back to Crivex</a>
+<script>
+  if (location.protocol === 'file:') {
+    document.querySelector('.crivex-home').href = '../../index.html';
+  }
+</script>
+<div id="ld"><div><svg viewBox="0 0 32 36" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M16 2 3 7v10c0 9 6 15 13 17 7-2 13-8 13-17V7z"/><path d="M16 12v12M10 15l6 4 6-4"/></svg><b>GARAA SHIELD</b><i></i></div></div><div id="pg"></div>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
 <nav><div class="nb"><a href="#top" class="logo"><svg viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M16 2 3 7v10c0 9 6 15 13 17 7-2 13-8 13-17V7z"/><path d="M16 12v12M10 15l6 4 6-4" stroke-width="1.5"/></svg>GARAA SHIELD</a><div class="links"><a href="#problem">Problem</a><a href="#capabilities">Capabilities</a><a href="#how">How it works</a><a href="#tech">Technology</a><a href="#platform">Platform</a><a href="#trust">Trust</a></div><a href="#/overview" class="btn p" style="text-decoration:none;background:#6d28d9;color:#fff;margin-right:6px">Command Centre</a><button class="btn p" data-open>Early Access</button><button class="bur" id="bur" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" fill="none" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M4 15h16"/></svg></button></div></nav>
 <div class="menu" id="menu"><a href="#problem">Problem</a><a href="#capabilities">Capabilities</a><a href="#how">How it works</a><a href="#tech">Technology</a><a href="#platform">Platform</a><a href="#trust">Trust</a><button class="btn p" data-open style="margin-top:22px;justify-content:center">Request Early Access</button></div>

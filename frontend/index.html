@@ -1601,6 +1601,95 @@ html body button.zl-btn.zl-btn-shield-hero i::before,
 .zl-btn.zl-btn-shield-hero:hover i {
   transform: translateX(3px) !important;
 }
+
+/* Landing page hero */
+.zl-hero-bg {
+  background:
+    radial-gradient(ellipse at 76% 40%, #d6dff4 0%, transparent 47%),
+    linear-gradient(160deg, #fafbff 8%, #eef2fa 100%) !important;
+}
+
+.zl-hero .zl-big {
+  color: #101a32;
+  font-size: clamp(52px, 8vw, 124px);
+  line-height: .94;
+  letter-spacing: -.065em;
+}
+
+.zl-hero .zl-big span:last-child {
+  color: #3454a0;
+}
+
+.zl-hero .zl-hero-foot {
+  align-items: start;
+  border-top: 1px solid #c7d1e6;
+  max-width: 1224px;
+  width: calc(100% - 56px) !important;
+  padding: 24px 0 40px;
+}
+
+.zl-hero-foot > div:last-child > p {
+  font-size: 16px !important;
+  line-height: 1.6 !important;
+}
+
+.zl-hero-foot > div:last-child > div {
+  flex-direction: row !important;
+  flex-wrap: wrap;
+}
+
+.zl-hero-foot .zl-btn:focus-visible {
+  outline: 3px solid #3454a0;
+  outline-offset: 4px;
+}
+
+@media (max-width: 767px) {
+  .zl-hero .zl-big {
+    font-size: clamp(44px, 11vw, 76px);
+    padding-inline: 22px;
+  }
+
+  .zl-hero .zl-hero-foot {
+    gap: 16px;
+    width: calc(100% - 44px) !important;
+    padding-top: 16px;
+    padding-bottom: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zl-hero .zl-btn,
+  .zl-hero .zl-btn i {
+    transition: none !important;
+  }
+
+  html body .zl-hero button.zl-btn.zl-btn-shield-hero i::before {
+    animation: none !important;
+  }
+}
+
+.crivex-return-bar {
+  position: relative;
+  padding: 12px clamp(16px, 3vw, 32px);
+}
+
+.crivex-return {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #aebcda;
+  border-radius: 999px;
+  background: #f3f6ff;
+  color: #142855;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.crivex-return:hover { background: #e1e9fc; }
+.crivex-return:focus-visible { outline: 3px solid #5579d2; outline-offset: 3px; }
 </style>
 </head>
 <body class="bg-[#05060a] matte-ui">
