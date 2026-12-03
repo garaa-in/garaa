@@ -1610,14 +1610,10 @@ html body button.zl-btn.zl-btn-shield-hero i::before,
 }
 
 .zl-hero .zl-big {
-  color: #101a32;
+  color: #000;
   font-size: clamp(52px, 8vw, 124px);
   line-height: .94;
   letter-spacing: -.065em;
-}
-
-.zl-hero .zl-big span:last-child {
-  color: #3454a0;
 }
 
 .zl-hero .zl-hero-foot {
@@ -1668,23 +1664,19 @@ html body button.zl-btn.zl-btn-shield-hero i::before,
   }
 }
 
-.crivex-return-bar {
-  position: relative;
-  padding: 12px clamp(16px, 3vw, 32px);
-}
-
 .crivex-return {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   border: 1px solid #aebcda;
   border-radius: 999px;
   background: #f3f6ff;
   color: #142855;
   font: inherit;
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 24px;
+  line-height: 1;
   cursor: pointer;
 }
 
