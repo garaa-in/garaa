@@ -4,8 +4,12 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "https://crivex-api.onrender.com/api/$1"
+      "source": "/api/v1/(.*)",
+      "destination": "https://crivex-api.onrender.com/api/v1/$1"
+    },
+    {
+      "source": "/api/docs/:path*",
+      "destination": "https://crivex-api.onrender.com/api/docs/:path*"
     },
     {
       "source": "/shield",
