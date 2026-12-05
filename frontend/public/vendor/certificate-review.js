@@ -162,17 +162,103 @@
     };
   }
 
-  function download(report) {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+  let database;
+  const decisions = ['Needs review', 'Clearer copy requested', 'Accepted by reviewer', 'Rejected by reviewer'];
+  const emptyReview = () => ({ decision: decisions[0], reviewer: '', notes: '', corrections: {} });
+
+  function openInbox() {
+    database ||= new Promise((resolve, reject) => {
+      const request = indexedDB.open('garaa-certificate-inbox', 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('cases', { keyPath: 'id' });
+        request.result.createObjectStore('summaries', { keyPath: 'id' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }).catch(error => { database = undefined; throw error; });
+    return database;
+  }
+
+  async function inbox(action, value) {
+    const db = await openInbox();
+    const writes = action === 'save' || action === 'delete';
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(['cases', 'summaries'], writes ? 'readwrite' : 'readonly');
+      const cases = transaction.objectStore('cases');
+      const summaries = transaction.objectStore('summaries');
+      let request;
+      if (action === 'list') request = summaries.getAll();
+      if (action === 'read') request = cases.get(value);
+      if (action === 'save') {
+        cases.put(value);
+        summaries.put({
+          id: value.id, filename: value.report.filename,
+          decision: value.review.decision, updatedAt: value.updatedAt
+        });
+      }
+      if (action === 'delete') {
+        cases.delete(value);
+        summaries.delete(value);
+      }
+      transaction.oncomplete = () => resolve(request?.result);
+      transaction.onabort = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error);
+    });
+  }
+
+  function downloadFile(blob, name) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'garaa-certificate-report.json';
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  function download(report) {
+    downloadFile(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), 'garaa-certificate-report.json');
+  }
+
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[character]);
+
+  function shareReport(report, review, caseId) {
+    const e = escapeHtml;
+    const rows = fields.map(([key, label]) => `<tr><th scope="row">${e(label)}</th><td>${
+      e(report.fields[key].map(item => item.value + ' (page ' + item.page + ')').join(' / ') || 'Not extracted')
+    }</td><td>${e(review.corrections[key] || '—')}</td></tr>`).join('');
+    const checks = report.checks.map(item => `<li><strong>${e(item.name)} · ${e(item.status)}</strong><br>${e(item.detail)}</li>`).join('');
+    const comparisons = report.qrCodes.flatMap(code => code.comparisons.map(item =>
+      `<li>Page ${e(code.page)} · ${e(item.field)} · ${e(item.status)}<br>QR: ${e(item.qrValues.join(' / '))} · Certificate: ${e(item.printedValues.join(' / ') || 'Not extracted')}</li>`
+    )).join('');
+    const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garaa certificate evidence report</title><style>
+body{font:16px/1.5 system-ui,sans-serif;color:#122038;margin:32px auto;padding:0 18px;max-width:850px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #bac6d5;padding:8px;text-align:left;vertical-align:top}li{margin-bottom:10px}
+@media print{body{margin:0}tr,li{break-inside:avoid}}
+</style><main><h1>Garaa certificate evidence report</h1>
+<p><strong>Document</strong> ${e(report.filename)} · ${e(report.pageCount)} page(s)<br><strong>Case</strong> ${e(caseId || 'Unsaved')}<br>
+<strong>Scanned</strong> ${e(report.createdAt)} · <strong>Exported</strong> ${e(new Date().toISOString())}</p>
+<h2>Review outcome</h2><p><strong>Evidence status</strong> ${e(report.status)}<br><strong>Reviewer decision</strong> ${e(review.decision)}
+${review.reviewer ? '<br><strong>Reviewer</strong> ' + e(review.reviewer) : ''}</p>
+<p>Reviewer decisions and corrections reflect a human review. No issuer confirmation was obtained.</p>
+${review.notes ? '<p><strong>Review notes</strong></p><p style="white-space:pre-wrap">' + e(review.notes) + '</p>' : ''}
+<h2>Certificate fields</h2><table><thead><tr><th>Field</th><th>Scan evidence</th><th>Reviewer correction</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>Checks performed</h2><ul>${checks}</ul>
+${comparisons ? '<h2>QR comparisons</h2><ul>' + comparisons + '</ul>' : ''}
+</main></html>`;
+    downloadFile(new Blob([html], { type: 'text/html' }), 'garaa-certificate-evidence.html');
+  }
+
   window.GaraaCertificateReview = function CertificateReview({ h, useState, useEffect, scanFilePages, initialFile }) {
     const [report, setReport] = useState(null);
+    const [cases, setCases] = useState([]);
+    const [activeId, setActiveId] = useState(null);
+    const [reviewer, setReviewer] = useState(emptyReview);
+    const [inboxStatus, setInboxStatus] = useState('');
+    const [inboxBusy, setInboxBusy] = useState(false);
+
     const [pages, setPages] = useState([]);
     const [status, setStatus] = useState('');
     const [scanning, setScanning] = useState(false);
@@ -187,16 +273,84 @@
       return () => URL.revokeObjectURL(url);
     }, [originalFile]);
     useEffect(() => { if (initialFile) void open(initialFile); }, [initialFile]);
+    useEffect(() => { void refreshInbox(); }, []);
+
+    async function refreshInbox() {
+      try {
+        const items = await inbox('list');
+        setCases(items.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)));
+      } catch { setInboxStatus('Review inbox storage is unavailable in this browser. You can still export evidence.'); }
+    }
+
+    async function saveCase(id, file, nextReport, nextPages, nextReview) {
+      setInboxBusy(true);
+      try {
+        const record = {
+          id, file, report:nextReport, review:nextReview, updatedAt:new Date().toISOString(),
+          pages:nextPages.map(({ page, previewUrl }) => ({page, previewUrl:previewUrl?.startsWith('data:') ? previewUrl : undefined}))
+        };
+        await inbox('save', record);
+        setActiveId(id);
+        setInboxStatus('Case saved on this device.');
+        await refreshInbox();
+      } catch { setInboxStatus('Could not save this case. Download the evidence report to keep a copy.'); }
+      finally { setInboxBusy(false); }
+    }
+
+    async function openCase(id) {
+      setInboxBusy(true);
+      try {
+        const record = await inbox('read', id);
+        if (!record) throw new Error('Case not found.');
+        setActiveId(record.id);
+        setOriginalFile(record.file);
+        setPages(record.pages);
+        setReport(record.report);
+        setReviewer(record.review);
+        setAdjusting(false);
+        setEdges({top:0,right:0,bottom:0,left:0});
+        setStatus('');
+        setInboxStatus('Case opened.');
+      } catch { setInboxStatus('Could not open this case.'); }
+      finally { setInboxBusy(false); }
+    }
+
+    async function removeCase() {
+      if (!activeId || !confirm('Remove this case and its original file from this browser?')) return;
+      setInboxBusy(true);
+      try {
+        await inbox('delete', activeId);
+        setActiveId(null);
+        setOriginalFile(null);
+        setReport(null);
+        setPages([]);
+        setAdjusting(false);
+        setReviewer(emptyReview());
+        setStatus('');
+        setInboxStatus('Case removed from this device.');
+        await refreshInbox();
+      } catch { setInboxStatus('Could not remove this case.'); }
+      finally { setInboxBusy(false); }
+    }
+
 
     const card = 'rounded-2xl border border-slate-300 bg-white p-5 shadow-sm';
     const button = 'rounded-xl bg-slate-900 px-4 py-2 text-white text-sm font-semibold';
 
-    function open(file) {
+    function open(file, replace = false) {
       if (!file) return;
+      if (!/\.(pdf|png|jpe?g)$/i.test(file.name) || !file.size || file.size > 15 * 1024 * 1024) {
+        setStatus('Choose a PDF, PNG or JPG file up to 15 MB.');
+        return;
+      }
       setOriginalFile(file);
       setAdjusting(false);
       setEdges({ top:0, right:0, bottom:0, left:0 });
-      return review(file);
+      const id = replace ? activeId : crypto.randomUUID();
+      const nextReview = replace ? { ...reviewer, decision:decisions[0], corrections:{} } : emptyReview();
+      setActiveId(id);
+      setReviewer(nextReview);
+      return review(file, false, file.name, { id, original:file, review:nextReview });
     }
 
     async function rescanCrop() {
@@ -225,7 +379,7 @@
       } finally { setScanning(false); }
     }
 
-    async function review(file, keepFrame = false, filename = file?.name) {
+    async function review(file, keepFrame = false, filename = file?.name, current = { id:activeId, original:originalFile, review:reviewer }) {
       if (!file) return;
       setPages([]);
       setReport(null);
@@ -262,7 +416,9 @@
           onCroppedImage: readQr
         });
         setPages(scanPages);
-        setReport(inspect(scanPages, codes, qrFailures, filename));
+        const nextReport = inspect(scanPages, codes, qrFailures, filename);
+        setReport(nextReport);
+        if (current.id) await saveCase(current.id, current.original, nextReport, scanPages, current.review);
         setStatus('Analysis complete.');
       } catch (error) {
         setStatus(error.message || 'The certificate could not be read.');
@@ -272,6 +428,19 @@
     }
 
     return h('section', { className: 'space-y-4 p-4 sm:p-6 text-slate-900' },
+      h('div', { className: card },
+        h('h2', { className: 'text-xl font-bold' }, 'Review inbox'),
+        h('p', { className: 'my-2 text-sm text-slate-600' }, 'Cases and originals are saved in this browser. Download an evidence report to share a copy.'),
+        cases.length ? h('ul', { className: 'space-y-2' }, cases.map(item =>
+          h('li', { key:item.id }, h('button', {
+            type:'button', disabled:scanning || inboxBusy, onClick:()=>openCase(item.id),
+            className:'text-left w-full rounded-xl border border-slate-200 p-3 break-words',
+            'aria-current':item.id===activeId ? 'true' : undefined
+          }, h('span', { className:'block font-semibold' }, item.filename),
+          h('span', { className:'text-sm' }, item.decision + ' · ' + new Date(item.updatedAt).toLocaleString())))
+        )) : h('p', { className:'text-sm text-slate-600' }, 'No saved cases yet.'),
+        h('p', { role:'status', className:'mt-2 text-sm' }, inboxStatus)
+      ),
       h('div', { className: card },
         h('label', { htmlFor: 'certificate-review-file', className: 'block mb-2 font-semibold' }, 'Upload certificate'),
         h('p', { className: 'mb-3 text-sm text-slate-600' }, 'PDF, PNG or JPG up to 15 MB. PDFs can have up to 10 pages.'),
@@ -345,8 +514,43 @@
             ))
           )
         )),
-        h('button', { type: 'button', className: button, onClick: () => download(report) }, 'Download report'),
-        h('div', { className: 'mt-4 grid gap-4 sm:grid-cols-2' }, pages.map(page =>
+        h('div', { className:'my-4 space-y-3 rounded-xl border border-slate-200 p-4' },
+          h('h3', { className:'font-bold' }, 'Reviewer decision'),
+          h('label', { className:'block text-sm' }, 'Decision', h('select', {
+            className:'ml-2 border rounded p-1', 'aria-label':'Decision', value:reviewer.decision, disabled:inboxBusy,
+            onChange:event=>setReviewer({...reviewer, decision:event.target.value})
+          }, decisions.map(decision=>h('option',{key:decision},decision)))),
+          h('label', { className:'block text-sm' }, 'Reviewer name', h('input', {
+            className:'block w-full border rounded p-2', value:reviewer.reviewer, maxLength:120, disabled:inboxBusy,
+            onChange:event=>setReviewer({...reviewer, reviewer:event.target.value})
+          })),
+          h('label', { className:'block text-sm' }, 'Review notes', h('textarea', {
+            className:'block w-full border rounded p-2', value:reviewer.notes, maxLength:4000, disabled:inboxBusy,
+            onChange:event=>setReviewer({...reviewer, notes:event.target.value})
+          })),
+          h('details', null, h('summary', { className:'cursor-pointer text-sm font-semibold' }, 'Correct extracted fields'),
+            ...fields.map(([key,label])=>h('label',{key,className:'my-2 block text-sm'},label + ' correction', h('input',{
+              className:'block w-full border rounded p-2', value:reviewer.corrections[key] || '', maxLength:240, disabled:inboxBusy,
+              onChange:event=>setReviewer({...reviewer, corrections:{...reviewer.corrections,[key]:event.target.value}})
+            })))
+          ),
+          h('div', { className:'flex flex-wrap gap-2' },
+            h('button', { type:'button', className:button, disabled:inboxBusy || scanning || !activeId,
+              onClick:()=>saveCase(activeId,originalFile,report,pages,reviewer) }, 'Save review'),
+            h('label', { htmlFor:'certificate-replacement', className:button+' cursor-pointer' }, 'Replace with clearer copy'),
+            h('input', { id:'certificate-replacement', className:'sr-only', type:'file', accept:'.pdf,.png,.jpg,.jpeg', disabled:inboxBusy || scanning,
+              onChange:event=>{const file=event.target.files?.[0];event.target.value='';void open(file,true)} }),
+            h('button', {type:'button', className:'text-sm underline', disabled:inboxBusy || scanning || !originalFile,
+              onClick:()=>downloadFile(originalFile,originalFile.name)}, 'Download original'),
+            h('button', {type:'button', className:'text-sm underline', disabled:inboxBusy || scanning || !activeId, onClick:removeCase}, 'Remove case')
+          )
+        ),
+        h('p', { className:'mb-2 text-sm text-slate-600' }, 'The shareable report includes reviewer notes and corrections. Share it only with the intended recipient.'),
+        h('div', { className:'flex flex-wrap gap-2' },
+          h('button', { type:'button', className:button, onClick:()=>shareReport(report,reviewer,activeId) }, 'Download shareable report'),
+          h('button', { type:'button', className:button, onClick:()=>download({...report, review:reviewer, caseId:activeId}) }, 'Download report')
+        ),
+        h('div', { className: 'mt-4 grid gap-4 sm:grid-cols-2' }, pages.filter(page=>page.previewUrl).map(page =>
           h('img', { key: page.page, src: page.previewUrl, loading: 'lazy', className: 'max-h-96 max-w-full rounded-xl border border-slate-200 object-contain',
             alt: 'Certificate preview, page ' + page.page })
         ))
