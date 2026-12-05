@@ -1697,6 +1697,11 @@ html body button.zl-btn.zl-btn-shield-hero i::before,
   scrollScript.src = location.protocol === 'file:' ? './public/vendor/lenis/garaa-scroll.js' : './vendor/lenis/garaa-scroll.js';
   document.head.append(scrollScript);
 </script>
+<script>
+  const certificateScript = document.createElement('script');
+  certificateScript.src = (location.protocol === 'file:' ? './public/' : './') + 'vendor/certificate-review.js';
+  document.head.append(certificateScript);
+</script>
 <script src="./crivex.min.js" defer></script>
 
 
