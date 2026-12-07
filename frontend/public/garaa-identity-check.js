@@ -170,26 +170,41 @@
       const panel = "glass rounded-2xl p-5 border border-slate-200";
       const button = "rounded-xl border border-slate-300 px-4 py-2 font-semibold disabled:opacity-50";
       const tone = result?.verdict === "Match" ? "#166534" : result?.verdict === "Mismatch" ? "#b91c1c" : "#92400e";
-      return h("section", { className: "mx-auto max-w-5xl px-4 py-6 text-slate-900" },
-        h("h2", { className: "text-3xl font-bold" }, "Identity Check"),
-        h("p", { className: "my-3 text-slate-600" }, "Compare one ID portrait with three frames from your live camera. Face images are processed on this device for this check."),
+      const cameraReady = camera === "ready";
+      const hint = blocked ? "Choose a different reference image." : !portrait
+        ? "Add a clear ID portrait." : !cameraReady ? "Start the camera to compare." : "";
+      const previewStyle = { display: "block", width: "100%", maxHeight: "min(34vh, 18rem)", objectFit: "contain" };
+      return h("section", { className: "mx-auto max-w-5xl px-4 py-6 text-slate-900", style: { position: "relative", zIndex: 1 } },
+        h("div", { className: panel + " mb-4" },
+          h("h2", { className: "text-xl font-bold" }, "Live face comparison"),
+          h("div", { className: "mt-3 flex flex-wrap gap-2" },
+            h("button", { type: "button", className: button, disabled: camera === "starting",
+              onClick: cameraReady ? stopCamera : startCamera },
+              cameraReady ? "Stop camera" : camera === "starting" ? "Starting camera…" : "Start camera"),
+            h("button", { type: "button", className: button + " accent-grad text-white",
+              disabled: !portrait || blocked || !cameraReady || checking, onClick: compare },
+              checking ? "Comparing faces…" : "Compare faces")),
+          h("div", { "aria-live": "polite", "aria-busy": checking },
+            result ? h("div", { className: "mt-3" },
+              h("p", { className: "text-2xl font-bold", style: { color: tone } }, result.verdict),
+              h("p", { className: "mt-1 text-sm" }, result.detail))
+              : h("p", { className: "mt-2 text-sm text-slate-600" }, checking
+                ? "Keep your face centered while the model reads three camera frames."
+                : hint || "Keep one face in frame and tap Compare faces."))),
         h("div", { className: "grid gap-4 md:grid-cols-2" },
           h("div", { className: panel },
-            h("h3", { className: "mb-3 font-semibold" }, "ID portrait"),
-            portrait && h("img", { src: portrait, alt: "Reference portrait", className: "mb-3 max-h-72 w-full object-contain" }),
-            h("input", { type: "file", accept: "image/*", "aria-label": "Upload ID portrait", disabled: checking, onChange: upload }),
-            blocked && h("p", { className: "mt-3 text-red-700" }, "This scan was flagged. Choose another reference image.")),
+            h("h3", { className: "mb-2 font-semibold" }, "ID portrait"),
+            h("label", { className: button + " mb-3 inline-flex cursor-pointer", style: { position: "relative" } },
+              portrait ? "Replace ID portrait" : "Upload ID portrait",
+              h("input", { type: "file", accept: "image/*", className: "sr-only",
+                "aria-label": "Upload ID portrait", disabled: checking, onChange: upload })),
+            portrait && h("img", { src: portrait, alt: "Reference portrait", style: previewStyle })),
           h("div", { className: panel },
-            h("h3", { className: "mb-3 font-semibold" }, "Live camera"),
-            h("video", { ref: video, muted: true, autoPlay: true, playsInline: true, hidden: camera === "off", className: "mb-3 max-h-72 w-full rounded-xl" }),
-            h("button", { type: "button", className: button, disabled: camera === "starting",
-              onClick: camera === "ready" ? stopCamera : startCamera }, camera === "ready" ? "Stop camera" : camera === "starting" ? "Starting camera…" : "Start camera"))),
-        h("button", { type: "button", className: button + " mt-4",
-          disabled: !portrait || blocked || camera !== "ready" || checking, onClick: compare }, checking ? "Comparing faces…" : "Compare faces"),
-        h("div", { "aria-live": "polite" }, result && h("div", { className: panel + " mt-4" },
-          h("p", { className: "text-2xl font-bold", style: { color: tone } }, result.verdict),
-          h("p", { className: "mt-1" }, result.detail))),
-        h("p", { className: "mt-3 text-sm text-slate-600" }, "Face comparison only. Liveness and replay detection are unavailable."));
+            h("h3", { className: "mb-2 font-semibold" }, "Live camera"),
+            h("video", { ref: video, muted: true, autoPlay: true, playsInline: true,
+              style: { ...previewStyle, display: camera === "off" ? "none" : "block" }, className: "rounded-xl" }),
+            camera === "off" && h("p", { className: "text-sm text-slate-600" }, "Camera is off."))),
+        h("p", { className: "mt-3 text-sm text-slate-600" }, "Face comparison runs on this device. Liveness and replay detection are unavailable."));
     };
   };
 })();
