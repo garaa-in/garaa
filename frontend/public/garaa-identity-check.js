@@ -224,8 +224,13 @@
         h("div", { className: "grid gap-4 md:grid-cols-2" },
           h("div", { className: panel },
             h("h3", { className: "mb-2 font-semibold" }, "ID portrait"),
-            portrait ? h("img", { src: portrait, alt: "Face cropped from your document", style: previewStyle })
-              : h("p", { className: "text-sm text-slate-600", role: "status" }, blocked || !documentImage ? hint : referenceStatus),
+            (portrait || documentImage) && h("img", {
+              src: portrait || documentImage,
+              alt: portrait ? "Face cropped from your document" : "Scanned document preview",
+              style: previewStyle
+            }),
+            !portrait && h("p", { className: "mt-2 text-sm text-slate-600", role: "status" },
+              blocked || !documentImage ? hint : referenceStatus),
             (!documentImage || blocked) && onOpenDocument && h("button", {
               type: "button", className: button + " mt-3", onClick: onOpenDocument
             }, "Go to Verify Document")),
