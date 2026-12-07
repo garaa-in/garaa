@@ -13,9 +13,9 @@
     const response = await fetch("/api/v1/biometrics/" + path, {
       method: path === "session" ? "DELETE" : "POST",
       headers: key ? { "X-Face-Session": key } : {},
-      body, signal, cache: "no-store", redirect: "error"
+      body, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(path === "portrait" ? 90000 : 30000)]) : AbortSignal.timeout(10000), cache: "no-store", redirect: "error"
     });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({problem:"Scanner is temporarily unavailable. Try again shortly."}));
     if (!response.ok) throw Error(data.problem || "Scanner unavailable.");
     return data;
   }
@@ -84,7 +84,7 @@
         if (task.current !== run) return;
         cancel();
         setPhase("idle");
-        const cameraError = error.name === "NotAllowedError" ? "Allow camera access in your browser and retry."
+        const cameraError = error.name === "TimeoutError" ? "The scanner took too long to respond. Try again shortly." : error.name === "NotAllowedError" ? "Allow camera access in your browser and retry."
           : error.name === "NotFoundError" ? "Connect a camera and retry." : "";
         setOutcome({status:"RETRY",problem:cameraError || (error.name === "Error" ? error.message : "Check your camera and scanner connection.")});
       }
@@ -96,17 +96,11 @@
         task.current = run;
         const signal = run.abort.signal;
         try {
-          setPhase("extracting");
           if (!file && !/^(blob:|data:image\/)/.test(documentImage)) throw Error("Select an ID portrait.");
           const blob = file || await (await fetch(documentImage,{signal})).blob();
           if (blob.size > 4194304 || !["image/jpeg","image/png"].includes(blob.type)) {
             throw Error("Use a JPEG or PNG up to 4 MB.");
           }
-          const reference = await request("portrait",null,blob,signal);
-          if (signal.aborted) return;
-          if (!reference.token || !reference.crop) throw Error(reference.problem || "Retake the portrait.");
-          run.key = reference.token;
-          setId(reference);
           setPhase("starting");
           if (!navigator.mediaDevices?.getUserMedia) throw Error("Use HTTPS or localhost and enable a camera.");
           const media = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:720}},audio:false});
@@ -116,6 +110,13 @@
           video.current.srcObject = media;
           await video.current.play();
           if (signal.aborted) return;
+          setPhase("extracting");
+          const reference = await request("portrait",null,blob,signal);
+          if (signal.aborted) return;
+          if (!reference.token || !reference.crop) throw Error(reference.problem || "Retake the portrait.");
+          run.key = reference.token;
+          setId(reference);
+
           setPhase("tracking");
           while (!signal.aborted) {
             const image = await capture(video.current);
@@ -144,7 +145,7 @@
       }
 
       const running = active || busy;
-      const guidance = {extracting:"Finding and encoding the ID face…",starting:"Waiting for camera access…",
+      const guidance = {extracting:"Scanning the ID portrait. First scans can take up to 90 seconds.",starting:"Waiting for camera access…",
         comparing:"Comparing facial encodings…",tracking:frame?.problem || prompts[frame?.step] || "Finding your face…",
         done:"Comparison complete · Camera off",idle:outcome?.problem || (file || inherited ? "Ready to scan" : "Select a portrait or an ID photo")};
       const quality = frame?.problem ? "Retry" : frame?.sharp ? "Clear" : "Pending";
@@ -152,7 +153,7 @@
       const liveness = outcome?.liveness || (frame?.step === "ready" ? "Checking" : active ? "In progress" : "Pending");
       function panel(live) {
         const view = live ? frame : id;
-        const visible = live ? active || phase === "comparing" : !!id;
+        const visible = live ? active || phase === "comparing" || phase === "extracting" : !!id;
         const caption = live ? visible ? "Connected" : "Camera off" : id ? "Extracted" : "Reference";
         return h("div",{className:"bio-panel"},
           h("header",null,h("strong",null,live?"Live camera":"ID portrait"),h("small",null,caption)),
