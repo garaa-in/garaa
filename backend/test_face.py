@@ -44,15 +44,16 @@ if os.getenv("GITHUB_OUTPUT"):
     with open(os.environ["GITHUB_OUTPUT"],"a") as out:
         print(f"range={max(same):.3f} to {min(other):.3f}",file=out)
 assert max(same)<=f.TOLERANCE<min(other)
-for photo,expected in [(b,"MATCH"),(ImageEnhance.Brightness(a).enhance(.79),"MATCH"),(d,"NO MATCH")]:
+for ref,photo,expected in [(b,a,"MATCH"),(a,ImageEnhance.Brightness(a).enhance(.79),"MATCH"),(d,a,"NO MATCH")]:
     print(f"::notice::Testing {expected}, pose {f.measure(f.np.array(photo),True)[2:]}")
-    reference=send("portrait",a)
+    reference=send("portrait",ref)
     live,_,_,_=f.measure(f.np.array(photo),True)
     frame=Image.fromarray(live)
     key=reference["token"]
     assert send("track",frame,key)["step"]!="ready"
     result=send("compare",frame,key)
     assert result["status"]==expected and result["liveness"]=="Incomplete", result.get("problem")
+rejected("compare",Image.fromarray(f.measure(f.np.array(b),True)[0]),send("portrait",a)["token"])
 blank=Image.new("RGB",(400,400),"white")
 pair=Image.new("RGB",(800,400))
 for index,photo in enumerate([a,d]):

@@ -27,6 +27,20 @@ jobs:
           done
       - id: test
         run: python backend/test_face.py fixtures
+      - name: Browser and Express integration
+        run: |
+          npm --prefix backend ci
+          npm --prefix frontend ci
+          npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.55.0
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          export GARAA_FACE_PYTHON="$(which python)"
+          export NODE_ENV=development PORT=4000
+          python -c "import sys; sys.path.insert(0,'backend'); import face_worker as f; f.Image.fromarray(f.measure(f.decode(open('fixtures/obama.jpg','rb').read()),True)[0]).save('frontend/public/camera.jpg',quality=95)"
+          backend/node_modules/.bin/tsc -p backend
+          (cd backend && node dist/server.js) &
+          npm --prefix frontend run dev &
+          curl --retry 12 --retry-connrefused --retry-delay 1 -sSf http://localhost:5173/ -o /dev/null
+          node scripts/test_face_browser.cjs
   distances:
     needs: check
     if: always()
