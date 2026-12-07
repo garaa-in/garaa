@@ -4,10 +4,6 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/api/v1/biometrics/:path*",
-      "destination": "https://garaa-identity-staging.onrender.com/api/v1/biometrics/:path*"
-    },
-    {
       "source": "/api/v1/(.*)",
       "destination": "https://crivex-api.onrender.com/api/v1/$1"
     },
