@@ -295,3 +295,7 @@ garaa/
 ---
 
 *Garaa Systems Engineering — 2026*
+
+## Verification reference
+
+[Algorithms, public crime data and document checks](docs/verification/README.md)
