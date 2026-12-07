@@ -35,11 +35,18 @@
     return modelPromise;
   }
 
-  async function getDescriptor(api, image, label, onCrop) {
-    const faces = await api.detectAllFaces(image, new api.SsdMobilenetv1Options({
+  async function getDescriptor(api, image, label, onCrop, documentTypeId) {
+    let faces = await api.detectAllFaces(image, new api.SsdMobilenetv1Options({
       minConfidence: 0.5,
 
     })).withFaceLandmarks(true).withFaceDescriptors();
+    if (onCrop && documentTypeId === "passport" && faces.length === 2) {
+      const area = face => face.detection.box.width * face.detection.box.height;
+      const [primary, secondary] = [...faces].sort((a, b) => area(b) - area(a));
+      if (area(primary) >= area(secondary) * 1.8 && primary.detection.score >= 0.65) {
+        faces = [primary];
+      }
+    }
     if (faces.length !== 1) {
       throw new Error(label + (faces.length ? " must contain only one face." : " has no detectable face."));
     }
@@ -81,7 +88,7 @@
   }
 
   window.createGaraaIdentityCheck = ({ h, useState, useRef, useEffect }) => {
-    return function LiveFaceCheck({ documentImage, identityDocument, isTampered, onOpenDocument }) {
+    return function LiveFaceCheck({ documentImage, identityDocument, documentTypeId, isTampered, onOpenDocument }) {
       const preview = identityDocument?.previewUrl || documentImage;
       const [previewFailed, setPreviewFailed] = useState(false);
       const [portrait, setPortrait] = useState("");
@@ -124,14 +131,14 @@
               setPortrait(crop);
               setReferenceStatus("Portrait extracted from your document.");
             }
-          });
+          }, documentTypeId);
         })();
         reference.current = pending;
         pending.catch(error => {
           if (current) setReferenceStatus(error.message || "Could not read the document portrait.");
         });
         return () => { current = false; };
-      }, [documentImage, blocked]);
+      }, [documentImage, blocked, documentTypeId]);
 
       async function startCamera() {
         const request = ++generation.current;
