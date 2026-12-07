@@ -81,7 +81,9 @@
   }
 
   window.createGaraaIdentityCheck = ({ h, useState, useRef, useEffect }) => {
-    return function LiveFaceCheck({ documentImage, isTampered, onOpenDocument }) {
+    return function LiveFaceCheck({ documentImage, identityDocument, isTampered, onOpenDocument }) {
+      const preview = identityDocument?.previewUrl || documentImage;
+      const [previewFailed, setPreviewFailed] = useState(false);
       const [portrait, setPortrait] = useState("");
       const reference = useRef(null);
       const [camera, setCamera] = useState("off");
@@ -109,6 +111,7 @@
       useEffect(() => {
         let current = true;
         setPortrait("");
+        setPreviewFailed(false);
         setResult(null);
         reference.current = null;
         if (!documentImage || blocked) return;
@@ -224,13 +227,21 @@
         h("div", { className: "grid gap-4 md:grid-cols-2" },
           h("div", { className: panel },
             h("h3", { className: "mb-2 font-semibold" }, "ID portrait"),
-            (portrait || documentImage) && h("img", {
-              src: portrait || documentImage,
+            (portrait || preview && !previewFailed) && h("img", {
+              key: portrait || preview,
+              src: portrait || preview,
+              onError: event => {
+                if (!portrait && documentImage && event.currentTarget.getAttribute("src") !== documentImage) {
+                  event.currentTarget.src = documentImage;
+                } else {
+                  setPreviewFailed(true);
+                }
+              },
               alt: portrait ? "Face cropped from your document" : "Scanned document preview",
               style: previewStyle
             }),
             !portrait && h("p", { className: "mt-2 text-sm text-slate-600", role: "status" },
-              blocked || !documentImage ? hint : referenceStatus),
+              blocked || !documentImage ? hint : previewFailed ? "Preview unavailable. Scan the document again in Verify Document." : referenceStatus),
             (!documentImage || blocked) && onOpenDocument && h("button", {
               type: "button", className: button + " mt-3", onClick: onOpenDocument
             }, "Go to Verify Document")),
