@@ -1,6 +1,8 @@
 # Dependency directories
 node_modules/
 */node_modules/
+backend/.venv/
+__pycache__/
 
 # Production build artifacts
 dist/

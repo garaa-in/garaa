@@ -1,0 +1,36 @@
+name: Face worker regression
+on:
+  push:
+    branches: [codex/dlib-identity-check]
+    paths: ['backend/*face*', '.github/workflows/face.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      range: ${{ steps.test.outputs.range }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --no-deps -r backend/requirements-face.txt
+      - run: |
+          mkdir fixtures
+          for file in obama obama2 obama3 biden; do
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/ageitgey/face_recognition/master/tests/test_images/$file.jpg" -o "fixtures/$file.jpg"
+          done
+      - id: test
+        run: python backend/test_face.py fixtures
+  distances:
+    needs: check
+    if: always()
+    name: Pilot distance gap ${{ needs.check.outputs.range }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "See the check job for individual distances."

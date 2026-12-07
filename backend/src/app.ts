@@ -1,3 +1,4 @@
+import { biometrics } from './biometrics';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -65,6 +66,7 @@ if (config.nodeEnv !== 'test') {
   app.use(morgan('dev'));
 }
 
+app.use('/api/v1/biometrics', biometrics);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(express.text({ limit: '50mb', type: ['text/*', 'application/octet-stream'] }));
