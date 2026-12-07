@@ -8,6 +8,13 @@ import os
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 import face_worker as f
 
+def report(kind, error, trace):
+    import traceback
+    frame = traceback.extract_tb(trace)[-1]
+    print(f"::error::{kind.__name__} {frame.name}:{frame.lineno} {error}")
+    sys.__excepthook__(kind, error, trace)
+
+sys.excepthook = report
 root = Path(sys.argv[1])
 def send(action, image, key=""):
     buf = io.BytesIO()
@@ -38,6 +45,7 @@ if os.getenv("GITHUB_OUTPUT"):
         print(f"range={max(same):.3f} to {min(other):.3f}",file=out)
 assert max(same)<=f.TOLERANCE<min(other)
 for photo,expected in [(b,"MATCH"),(ImageEnhance.Brightness(a).enhance(.79),"MATCH"),(d,"NO MATCH")]:
+    print(f"::notice::Testing {expected}, pose {f.measure(f.np.array(photo),True)[2:]}")
     reference=send("portrait",a)
     live,_,_,_=f.measure(f.np.array(photo),True)
     frame=Image.fromarray(live)
