@@ -19,11 +19,14 @@
       }).finally(() => script.remove());
       const api = window.faceapi;
       if (!api) throw new Error("Face model unavailable");
-      await Promise.all([
+      let timeout;
+      await Promise.race([Promise.all([
         api.nets.ssdMobilenetv1.loadFromUri(weightsUrl),
         api.nets.faceLandmark68TinyNet.loadFromUri(weightsUrl),
         api.nets.faceRecognitionNet.loadFromUri(weightsUrl),
-      ]);
+      ]), new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(Error("Face model download timed out. Refresh and try again.")), 30000);
+      })]).finally(() => clearTimeout(timeout));
       return api;
     })().catch(error => {
       modelPromise = undefined;
@@ -32,7 +35,7 @@
     return modelPromise;
   }
 
-  async function getDescriptor(api, image, label) {
+  async function getDescriptor(api, image, label, onCrop) {
     const faces = await api.detectAllFaces(image, new api.SsdMobilenetv1Options({
       minConfidence: 0.5,
 
@@ -46,6 +49,19 @@
     }
     if (descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
       throw new Error("The face model could not read the facial features.");
+    }
+    if (onCrop) {
+      const box = detection.box;
+      const margin = Math.max(box.width, box.height) * 0.25;
+      const left = Math.max(0, Math.floor(box.x - margin));
+      const top = Math.max(0, Math.floor(box.y - margin));
+      const right = Math.min(image.naturalWidth, Math.ceil(box.x + box.width + margin));
+      const bottom = Math.min(image.naturalHeight, Math.ceil(box.y + box.height + margin));
+      const crop = document.createElement("canvas");
+      crop.width = right - left;
+      crop.height = bottom - top;
+      crop.getContext("2d").drawImage(image, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
+      onCrop(crop.toDataURL("image/jpeg", 0.9));
     }
     return descriptor;
   }
@@ -65,16 +81,18 @@
   }
 
   window.createGaraaIdentityCheck = ({ h, useState, useRef, useEffect }) => {
-    return function LiveFaceCheck({ documentImage, isTampered }) {
-      const [portrait, setPortrait] = useState(documentImage || "");
+    return function LiveFaceCheck({ documentImage, isTampered, onOpenDocument }) {
+      const [portrait, setPortrait] = useState("");
+      const reference = useRef(null);
       const [camera, setCamera] = useState("off");
+      const [referenceStatus, setReferenceStatus] = useState("");
       const [checking, setChecking] = useState(false);
       const [result, setResult] = useState(null);
       const video = useRef(null);
       const stream = useRef(null);
       const uploadUrl = useRef("");
       const generation = useRef(0);
-      const blocked = Boolean(isTampered && portrait === documentImage);
+      const blocked = Boolean(isTampered);
 
       function releaseCamera() {
         stream.current?.getTracks().forEach(track => track.stop());
@@ -88,19 +106,29 @@
         if (uploadUrl.current) URL.revokeObjectURL(uploadUrl.current);
       }, []);
 
-      function upload(event) {
-        const file = event.target.files?.[0];
-        event.target.value = "";
-        if (!file) return;
-        if (!file.type.startsWith("image/")) {
-          setResult({ verdict: "Unable to verify", detail: "Choose an image containing the ID portrait." });
-          return;
-        }
-        if (uploadUrl.current) URL.revokeObjectURL(uploadUrl.current);
-        uploadUrl.current = URL.createObjectURL(file);
-        setPortrait(uploadUrl.current);
+      useEffect(() => {
+        let current = true;
+        setPortrait("");
         setResult(null);
-      }
+        reference.current = null;
+        if (!documentImage || blocked) return;
+        setReferenceStatus("Finding the face in your document…");
+        const pending = (async () => {
+          const [api, image] = await Promise.all([loadModel(), readPortrait(documentImage)]);
+          if (!current) return;
+          return getDescriptor(api, image, "The document", crop => {
+            if (current) {
+              setPortrait(crop);
+              setReferenceStatus("Portrait extracted from your document.");
+            }
+          });
+        })();
+        reference.current = pending;
+        pending.catch(error => {
+          if (current) setReferenceStatus(error.message || "Could not read the document portrait.");
+        });
+        return () => { current = false; };
+      }, [documentImage, blocked]);
 
       async function startCamera() {
         const request = ++generation.current;
@@ -139,9 +167,11 @@
         setChecking(true);
         setResult(null);
         try {
-          const [api, referenceImage] = await Promise.all([loadModel(), readPortrait(portrait)]);
+          if (blocked || !documentImage) throw Error(hint);
+          if (!cameraReady) throw Error("Start the camera and wait for a clear preview.");
+          const [api, descriptor] = await Promise.all([loadModel(), reference.current]);
           if (request !== generation.current) return;
-          const reference = await getDescriptor(api, referenceImage, "The ID portrait");
+          if (!descriptor) throw Error("The document portrait is unavailable.");
           const distances = [];
           for (let index = 0; index < 3; index++) {
             if (request !== generation.current) return;
@@ -150,7 +180,7 @@
               throw new Error("Start the camera and wait for a clear preview.");
             }
             const face = await getDescriptor(api, liveVideo, "The camera frame");
-            distances.push(api.euclideanDistance(reference, face));
+            distances.push(api.euclideanDistance(descriptor, face));
             if (index < 2) await new Promise(resolve => setTimeout(resolve, 300));
           }
           if (request !== generation.current) return;
@@ -171,8 +201,8 @@
       const button = "rounded-xl border border-slate-300 px-4 py-2 font-semibold disabled:opacity-50";
       const tone = result?.verdict === "Match" ? "#166534" : result?.verdict === "Mismatch" ? "#b91c1c" : "#92400e";
       const cameraReady = camera === "ready";
-      const hint = blocked ? "Choose a different reference image." : !portrait
-        ? "Add a clear ID portrait." : !cameraReady ? "Start the camera to compare." : "";
+      const hint = blocked ? "Use a document without a tampering flag." : !documentImage
+        ? "Scan a document with a clear face in Verify Document first." : !portrait ? referenceStatus : !cameraReady ? "Start the camera to compare." : "";
       const previewStyle = { display: "block", width: "100%", maxHeight: "min(34vh, 18rem)", objectFit: "contain" };
       return h("section", { className: "mx-auto max-w-5xl px-4 py-6 text-slate-900", style: { position: "relative", zIndex: 1 } },
         h("div", { className: panel + " mb-4" },
@@ -182,7 +212,7 @@
               onClick: cameraReady ? stopCamera : startCamera },
               cameraReady ? "Stop camera" : camera === "starting" ? "Starting camera…" : "Start camera"),
             h("button", { type: "button", className: button + " accent-grad text-white",
-              disabled: !portrait || blocked || !cameraReady || checking, onClick: compare },
+              disabled: checking, onClick: compare },
               checking ? "Comparing faces…" : "Compare faces")),
           h("div", { "aria-live": "polite", "aria-busy": checking },
             result ? h("div", { className: "mt-3" },
@@ -194,11 +224,11 @@
         h("div", { className: "grid gap-4 md:grid-cols-2" },
           h("div", { className: panel },
             h("h3", { className: "mb-2 font-semibold" }, "ID portrait"),
-            h("label", { className: button + " mb-3 inline-flex cursor-pointer", style: { position: "relative" } },
-              portrait ? "Replace ID portrait" : "Upload ID portrait",
-              h("input", { type: "file", accept: "image/*", className: "sr-only",
-                "aria-label": "Upload ID portrait", disabled: checking, onChange: upload })),
-            portrait && h("img", { src: portrait, alt: "Reference portrait", style: previewStyle })),
+            portrait ? h("img", { src: portrait, alt: "Face cropped from your document", style: previewStyle })
+              : h("p", { className: "text-sm text-slate-600", role: "status" }, blocked || !documentImage ? hint : referenceStatus),
+            (!documentImage || blocked) && onOpenDocument && h("button", {
+              type: "button", className: button + " mt-3", onClick: onOpenDocument
+            }, "Go to Verify Document")),
           h("div", { className: panel },
             h("h3", { className: "mb-2 font-semibold" }, "Live camera"),
             h("video", { ref: video, muted: true, autoPlay: true, playsInline: true,
