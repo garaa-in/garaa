@@ -35,6 +35,41 @@
        /\bcompleted an? internship\b/i.test(words));
   };
 
+  window.GaraaCheckCertificatePage = async page => {
+    const codes = [];
+    let qrFailures = 0;
+    if (page.previewUrl) {
+      try {
+        const decoder = await loadQr();
+        const image = new Image();
+        image.src = page.previewUrl;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d', {willReadFrequently:true});
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        const code = decoder(pixels.data, pixels.width, pixels.height);
+        if (code?.data) codes.push({page:page.page, content:code.data, destinationTrusted:false});
+      } catch { qrFailures++; }
+    }
+    const report = inspect([page], codes, qrFailures, page.fileName);
+    await checkIssuer(report);
+    const issuer = report.checks.find(check => check.name === 'Issuer record');
+    const qrMismatch = report.qrCodes.some(code => code.comparisons.some(item => item.status === 'Mismatch'));
+    const mismatch = report.status === 'Credential mismatch' || qrMismatch;
+    return {
+      verdict:mismatch?'MISMATCH':report.status==='Issuer record matched'?'MATCH':'UNVERIFIED',
+      details:[
+        ...report.fields.holder.map(field=>'Printed holder: '+field.value),
+        ...report.fields.serial.map(field=>'Credential ID: '+field.value),
+        issuer?.detail,
+        qrMismatch?'The QR and printed certificate disagree.':null
+      ].filter(Boolean),
+      source:report.issuerEvidence?.source
+    };
+  };
   function loadQr() {
     if (window.jsQR) return Promise.resolve(window.jsQR);
     qrLoader ||= new Promise((resolve, reject) => {
@@ -283,6 +318,7 @@
     ));
     const cs50 = pages.flatMap(page => {
       const ids = [...new Set(cs50Ids([page.text,...(page.links || [])].join(' ')))];
+      if (!ids.length && cs50Holder(page.text)) ids.push(...new Set(codes.filter(code=>code.page===page.page).flatMap(code=>cs50Ids(code.content))));
       return ids.map(id=>({id,page:page.page,holder:cs50Holder(page.text)}));
     });
     if (cs50.length) {
