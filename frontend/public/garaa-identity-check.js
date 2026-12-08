@@ -51,7 +51,7 @@
       throw new Error(label + (faces.length ? " must contain only one face." : " has no detectable face."));
     }
     const { detection, descriptor } = faces[0];
-    if (Math.min(detection.box.width, detection.box.height) < 72 || detection.score < 0.65) {
+    if (Math.min(detection.box.width, detection.box.height) < (onCrop ? 48 : 72) || detection.score < 0.65) {
       throw new Error(label + " needs a larger, clearer face.");
     }
     if (descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
