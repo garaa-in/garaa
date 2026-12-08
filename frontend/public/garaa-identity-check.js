@@ -81,6 +81,13 @@
     return "Unable to verify";
   }
 
+  function snapshotCamera(video, canvas) {
+    const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
   function readPortrait(source) {
     const image = new Image();
     image.src = source;
@@ -183,15 +190,17 @@
           if (request !== generation.current) return;
           if (!descriptor) throw Error("The document portrait is unavailable.");
           const distances = [];
+          const frame = document.createElement("canvas");
           for (let index = 0; index < 3; index++) {
             if (request !== generation.current) return;
             const liveVideo = video.current;
             if (!stream.current?.active || !liveVideo || liveVideo.readyState < 2 || liveVideo.paused) {
               throw new Error("Start the camera and wait for a clear preview.");
             }
-            const face = await getDescriptor(api, liveVideo, "The camera frame");
+            const face = await getDescriptor(api, snapshotCamera(liveVideo, frame), "The camera frame");
             distances.push(api.euclideanDistance(descriptor, face));
-            if (index < 2) await new Promise(resolve => setTimeout(resolve, 300));
+            if (index < 2 && distances.some(distance => distance <= 0.5) && distances.some(distance => distance >= 0.6)) break;
+            if (index < 2) await new Promise(resolve => requestAnimationFrame(resolve));
           }
           if (request !== generation.current) return;
           const verdict = verdictForDistances(distances);
