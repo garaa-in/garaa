@@ -25,6 +25,7 @@
   window.GaraaLooksLikeCertificate = text => {
     const words = (text || '').replace(/\s+/g, ' ');
     if (nptelRoll.test(words)) return true;
+    if (/\bCERTIFICAT[E3]\b/i.test(words) && /\b(?:INTERNSHIP|CREDENTIAL\s+ID|CERTIFICATE\s+(?:NO|ID)|(?:CERT|CRED)-[A-Z0-9]{4,})\b/i.test(words)) return true;
     if (/\b(?:CS50\s+(?:Certificate|congratulates)|NPTEL\s+ONLINE\s+CERTIFICATION)\b/i.test(words)) return true;
     if (/\b(?:birth|death|school leaving|transfer) certificate\b/i.test(words)) return false;
     return /\bcertificate\s+of\s+(?:internship|completion|achievement|participation|training|appreciation|employment)\b/i.test(words) ||
@@ -265,6 +266,18 @@
       return [key,values.filter((entry,index) => index === values.findIndex(other => normalize(other.value) === normalize(entry.value)))];
     }));
     const qrCodes = codes.map(code => reviewQr(code, extracted));
+    const issuerLinks = pages.flatMap(page=>[
+      ...(page.links||[]), ...page.text.matchAll(/https:\/\/(?:www\.)?creadefy\.com\/verify\/[A-Z0-9-]+/gi)
+    ]).map(item=>typeof item==="string"?item:item[0]);
+    const creadefyLinks = [...new Set(issuerLinks.map(link=>{
+      try {
+        const url=new URL(link);
+        if(url.protocol==="https:"&&["creadefy.com","www.creadefy.com"].includes(url.hostname)&&/^\/verify\/[A-Z0-9-]+\/?$/i.test(url.pathname)){
+          return url.pathname.split("/").filter(Boolean).at(-1);
+        }
+      } catch {}
+      return null;
+    }).filter(Boolean))];
     const qrNeedsReview = qrCodes.some(code => code.comparisons.some(comparison =>
       ['Mismatch', 'Conflicting values'].includes(comparison.status)
     ));
@@ -329,6 +342,7 @@
       pageCount: pages[0]?.pageCount || pages.length,
       fields: extracted,
       qrCodes,
+      creadefyLinks,
       checks
     };
   }
@@ -416,8 +430,9 @@
     if(report.nptel) return checkNptel(report);
     if(report.cs50) return checkCs50(report);
     const code = report.qrCodes.find(item => item.issuerLookup);
-    if (!code) return;
-    const credentialId = new URL(code.issuerLookup).pathname.split('/').at(-1);
+    const linkedIds=report.creadefyLinks||[];
+    if (!code && linkedIds.length!==1) return;
+    const credentialId = code ? new URL(code.issuerLookup).pathname.split('/').at(-1) : linkedIds[0];
     const check = report.checks.find(item => item.name === 'Issuer record');
     const printedIds = report.fields.serial;
     const holders = report.fields.holder;
@@ -429,7 +444,7 @@
     if (normalize(printedIds[0].value) !== normalize(credentialId)) {
       report.status = 'Credential mismatch';
       check.status = 'Credential mismatch';
-      check.detail = 'The printed credential ID differs from the ID in the Creadefy QR link.';
+      check.detail = 'The printed credential ID differs from the ID in the Creadefy verification link.';
       return;
     }
     try {
