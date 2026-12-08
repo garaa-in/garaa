@@ -24,6 +24,7 @@
 
   window.GaraaLooksLikeCertificate = text => {
     const words = (text || '').replace(/\s+/g, ' ');
+    if (/\b(?:OF INTERNSHIP|COMPLETED AN? INTERNSHIP|OF TRAINING)\b/i.test(words) && /\b(?:INTERNSHIP|TRAINING)\b/i.test(words)) return true;
     if (nptelRoll.test(words)) return true;
     if (/\bCERTIFICAT[E3]\b/i.test(words) && /\b(?:INTERNSHIP|CREDENTIAL\s+ID|CERTIFICATE\s+(?:NO|ID)|(?:CERT|CRED)-[A-Z0-9]{4,})\b/i.test(words)) return true;
     if (/\b(?:CS50\s+(?:Certificate|congratulates)|NPTEL\s+ONLINE\s+CERTIFICATION)\b/i.test(words)) return true;
@@ -35,9 +36,10 @@
        /\bcompleted an? internship\b/i.test(words));
   };
 
-  window.GaraaCheckCertificatePage = async page => {
+  window.GaraaCheckCertificatePage = async (page, recognize) => {
     const codes = [];
     let qrFailures = 0;
+    let details;
     if (page.previewUrl) {
       try {
         const decoder = await loadQr();
@@ -52,9 +54,28 @@
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
         const code = decoder(pixels.data, pixels.width, pixels.height);
         if (code?.data) codes.push({page:page.page, content:code.data, destinationTrusted:false});
+        const supportedQr = codes.some(entry => reviewQr(entry, Object.fromEntries(fields.map(([key])=>[key,[]]))).issuerLookup || cs50Ids(entry.content).length || nptelIds(entry.content).length);
+        if (!supportedQr && !window.GaraaLooksLikeCertificate(page.text)) return null;
+        if (recognize && (supportedQr || /\binternship\b|\btraining\b/i.test(page.text))) {
+          const lines=(page.wordLines||[]).filter(line=>line.length).map(line=>({
+            text:line.map(word=>word.text).join(' '),
+            bbox:{
+              x0:Math.min(...line.map(word=>word.x0))*canvas.width,
+              x1:Math.max(...line.map(word=>word.x1))*canvas.width,
+              y0:Math.min(...line.map(word=>word.y0))*canvas.height,
+              y1:Math.max(...line.map(word=>word.y1))*canvas.height
+            }
+          }));
+          const qrFrame=code?.location?{
+            canvas,credentialId:code.data.match(/\b(?:CERT|CRED)-[A-Z0-9-]+\b/i)?.[0],
+            points:Object.fromEntries(Object.entries(code.location).map(([key,p])=>[key,{x:p.x/canvas.width,y:p.y/canvas.height}]))
+          }:null;
+          details=await supplementImage({result:{text:page.text,lines},source:canvas,width:canvas.width,height:canvas.height},recognize,qrFrame);
+        }
       } catch { qrFailures++; }
     }
-    const report = inspect([page], codes, qrFailures, page.fileName);
+    if (!codes.length && !window.GaraaLooksLikeCertificate(page.text)) return null;
+    const report = inspect([{...page,details:{...page.details,...details}}], codes, qrFailures, page.fileName);
     await checkIssuer(report);
     const issuer = report.checks.find(check => check.name === 'Issuer record');
     const qrMismatch = report.qrCodes.some(code => code.comparisons.some(item => item.status === 'Mismatch'));
