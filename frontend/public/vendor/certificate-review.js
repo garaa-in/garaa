@@ -435,7 +435,7 @@
       if(normalize(scanned)!==normalize(holder)){
         report.status='Credential mismatch';
         check.status='Credential mismatch';
-        check.detail='The official Harvard CS50 certificate names '+holder+'. The uploaded PDF names '+scanned+'.';
+        check.detail='This credential ID belongs to '+holder+'. The uploaded PDF names '+scanned+'.';
       }else{
         if(report.status!=='Manual review required')report.status='Issuer record matched';
         check.status='Issuer record matched';
@@ -518,7 +518,7 @@
       } else if (normalize(holders[0].value) !== normalize(record.holder)) {
         report.status = 'Credential mismatch';
         check.status = 'Credential mismatch';
-        check.detail = 'Creadefy lists the holder as ' + record.holder + '. The scanned name is ' + holders[0].value + '.';
+        check.detail = 'Creadefy lists this credential ID for ' + record.holder + '. The scanned name is ' + holders[0].value + '.';
       } else {
         const conflictingQr = report.status === 'Manual review required';
         if (!conflictingQr) report.status = 'Issuer record matched';
