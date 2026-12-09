@@ -354,10 +354,10 @@
           const similarity = Math.max(0, Math.min(99, Math.round((1 - median / 1.15) * 100)));
           const medianStr = median.toFixed(3);
           const detail = verdict === "Match"
-            ? `The live camera face closely matches the extracted ID portrait across ${distances.length} frames (${similarity}% similarity, median distance ${medianStr} within the 0.57 match threshold).`
+            ? `Face matches the ID portrait (${similarity}% similarity across ${distances.length} frames).`
             : verdict === "Mismatch"
-              ? `The live camera face does not match the ID portrait across ${distances.length} frames (${similarity}% similarity, median distance ${medianStr} exceeds the 0.57 match limit).`
-              : `Comparison inconclusive across ${distances.length} frames (${similarity}% similarity, median distance ${medianStr}). Hold steady in even light and try again.`;
+              ? `Face does not match the ID portrait (${similarity}% similarity, distance ${medianStr} > 0.57 limit).`
+              : `Inconclusive (${similarity}% similarity, distance ${medianStr}). Center face in even light and retry.`;
           setResult({
             verdict,
             similarity,
@@ -397,31 +397,25 @@
               const isMatch = result.verdict === "Match";
               const isMismatch = result.verdict === "Mismatch";
               const boxStyle = isMatch
-                ? { marginTop: "0.75rem", padding: "1rem", borderRadius: "0.875rem", background: "#ecfdf5", border: "2px solid #10b981", color: "#064e3b" }
+                ? { marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem", background: "#ffffff", border: "1.5px solid #10b981", boxShadow: "0 1px 8px rgba(16,185,129,0.08)", color: "#064e3b" }
                 : isMismatch
-                  ? { marginTop: "0.75rem", padding: "1rem", borderRadius: "0.875rem", background: "#fef2f2", border: "2px solid #ef4444", color: "#7f1d1d" }
-                  : { marginTop: "0.75rem", padding: "1rem", borderRadius: "0.875rem", background: "#fffbeb", border: "2px solid #f59e0b", color: "#78350f" };
+                  ? { marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem", background: "#ffffff", border: "1.5px solid #ef4444", boxShadow: "0 1px 8px rgba(239,68,68,0.08)", color: "#7f1d1d" }
+                  : { marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem", background: "#ffffff", border: "1.5px solid #f59e0b", color: "#78350f" };
               const badgeStyle = {
-                display: "inline-block",
-                padding: "0.2rem 0.7rem",
-                borderRadius: "9999px",
-                fontSize: "0.8rem",
-                fontWeight: 800,
-                letterSpacing: "0.04em",
-                color: "#ffffff",
+                display: "inline-flex", alignItems: "center", padding: "0.2rem 0.65rem",
+                borderRadius: "9999px", fontSize: "0.75rem", fontWeight: 800,
+                letterSpacing: "0.04em", color: "#ffffff",
                 background: isMatch ? "#16a34a" : isMismatch ? "#dc2626" : "#d97706",
               };
               return h("div", { style: boxStyle },
                 h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" } },
-                  h("span", { style: badgeStyle }, isMatch ? "MATCH" : isMismatch ? "MISMATCH" : "UNABLE TO VERIFY"),
-                  typeof result.similarity === "number" && h("span", { style: { fontWeight: 700, fontSize: "0.9rem" } }, `${result.similarity}% similarity`)),
-                h("p", { className: "mt-2 text-xs font-bold uppercase tracking-wider", style: { opacity: 0.8 } },
-                  isMatch ? "Why it matched" : isMismatch ? "Why it mismatched" : "Why comparison stopped"),
-                h("p", { className: "mt-1 text-sm font-medium" }, result.detail),
-                result.distances && h("div", { className: "mt-3 grid gap-2 sm:grid-cols-3 text-xs", style: { paddingTop: "0.65rem", borderTop: "1px solid rgba(0,0,0,0.1)" } },
-                  h("div", null, h("span", { style: { opacity: 0.75 } }, "Median distance: "), h("strong", null, `${result.medianDistance} (<= 0.57 match)`)),
-                  h("div", null, h("span", { style: { opacity: 0.75 } }, "Frame distances: "), h("strong", null, result.distances.join(", "))),
-                  h("div", null, h("span", { style: { opacity: 0.75 } }, "Document: "), h("strong", null, identityDocument?.fileName || documentTypeId || "Uploaded ID"))));
+                  h("span", { style: badgeStyle }, isMatch ? "✓ MATCH" : isMismatch ? "✕ MISMATCH" : "UNABLE TO VERIFY"),
+                  typeof result.similarity === "number" && h("span", { style: { fontWeight: 700, fontSize: "0.8rem" } }, `${result.similarity}% match`)),
+                h("p", { className: "mt-2 text-xs font-medium", style: { color: "#1e293b" } }, result.detail),
+                result.distances && h("div", { className: "mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]", style: { paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0", color: "#475569" } },
+                  h("span", null, "Distance: ", h("strong", { style: { color: "#0f172a" } }, `${result.medianDistance} (≤0.57)`)),
+                  h("span", null, "Frames: ", h("strong", { style: { color: "#0f172a" } }, result.distances.join(", "))),
+                  h("span", null, "Source: ", h("strong", { style: { color: "#0f172a" } }, identityDocument?.fileName || documentTypeId || "Uploaded ID"))));
             })()
               : h("p", { className: "mt-2 text-sm text-slate-600" }, checking
                 ? "Keep your face centered while the model compares camera frames."

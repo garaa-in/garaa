@@ -897,52 +897,36 @@ ${comparisons ? '<h2>QR comparisons</h2><ul>' + comparisons + '</ul>' : ''}
             ? ('The QR data and printed certificate disagree. ' + qrReason).trim()
             : (issuer?.detail || 'No issuer confirmation obtained.');
           const articleStyle = mismatch
-            ? { background: '#fef2f2', border: '2px solid #ef4444', color: '#7f1d1d', borderRadius: '1rem', padding: '1.25rem' }
+            ? { background: '#ffffff', border: '1.5px solid #ef4444', boxShadow: '0 1px 8px rgba(239,68,68,0.08)', color: '#0f172a', borderRadius: '0.875rem', padding: '1rem' }
             : issuerMatched
-              ? { background: '#ecfdf5', border: '2px solid #10b981', color: '#064e3b', borderRadius: '1rem', padding: '1.25rem' }
-              : { background: '#fffbeb', border: '2px solid #f59e0b', color: '#78350f', borderRadius: '1rem', padding: '1.25rem' };
+              ? { background: '#ffffff', border: '1.5px solid #10b981', boxShadow: '0 1px 8px rgba(16,185,129,0.08)', color: '#0f172a', borderRadius: '0.875rem', padding: '1rem' }
+              : { background: '#ffffff', border: '1.5px solid #f59e0b', color: '#0f172a', borderRadius: '0.875rem', padding: '1rem' };
           const badgeStyle = {
-            display: 'inline-block', borderRadius: '9999px', padding: '0.25rem 0.85rem',
-            fontSize: '0.85rem', fontWeight: 800, letterSpacing: '0.04em', color: '#ffffff',
+            display: 'inline-flex', alignItems: 'center', borderRadius: '9999px', padding: '0.2rem 0.65rem',
+            fontSize: '0.75rem', fontWeight: 800, letterSpacing: '0.04em', color: '#ffffff',
             background: mismatch ? '#dc2626' : issuerMatched ? '#16a34a' : '#d97706'
           };
-          const reasonStyle = mismatch
-            ? { background: '#fee2e2', borderLeft: '4px solid #dc2626', color: '#7f1d1d', borderRadius: '0.75rem', padding: '0.75rem' }
-            : issuerMatched
-              ? { background: '#d1fae5', borderLeft: '4px solid #16a34a', color: '#064e3b', borderRadius: '0.75rem', padding: '0.75rem' }
-              : { background: '#fef3c7', borderLeft: '4px solid #d97706', color: '#78350f', borderRadius: '0.75rem', padding: '0.75rem' };
-          const extractedRows=fields.map(([key,label])=>({label,vals:(evidence.fields[key]||[]).map(item=>item.value)})).filter((item,idx)=>item.vals.length>0||idx<4);
+          const extractedRows=fields.map(([key,label])=>({label,vals:(evidence.fields[key]||[]).map(item=>item.value)})).filter((item,idx)=>item.vals.length>0||idx<3);
           return h('article',{key:id,style:articleStyle},
             h('div',{className:'flex flex-wrap items-center justify-between gap-2'},
-              h('span',{style:badgeStyle},title),
-              h('span',{className:'text-xs font-semibold',style:{opacity:0.85}},evidence.credentialType||'Certificate')),
-            h('p',{className:'mt-2 text-sm font-semibold break-words'},evidence.filename),
-            h('div',{className:'mt-3 text-sm',style:reasonStyle},
-              h('p',{className:'text-[11px] font-bold uppercase tracking-wider mb-1'},mismatch?'Why it mismatched':issuerMatched?'Why it matched':'Status reason'),
-              h('p',{className:'font-medium'},reason)),
-            h('dl',{className:'mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs'},
-              extractedRows.map(row=>h('div',{key:row.label,className:'rounded-xl p-2.5',style:{background:'rgba(255,255,255,0.9)',border:'1px solid #cbd5e1',color:'#0f172a'}},
-                h('dt',{className:'font-medium',style:{color:'#475569'}},row.label),
-                h('dd',{className:'font-semibold break-words mt-0.5'},row.vals.join(' / ')||'Not extracted')))),
-            evidence.issuerEvidence && h('div',{className:'mt-3 rounded-xl p-3 text-xs space-y-1',style:{background:'#ffffff',border:'1px solid #cbd5e1',color:'#0f172a'}},
-              h('p',{className:'font-bold uppercase tracking-wider text-[11px]',style:{color:'#475569'}},'Official Issuer Registry Record'),
-              evidence.issuerEvidence.issuer && h('p',null,'Issuer: ',h('strong',null,evidence.issuerEvidence.issuer)),
-              evidence.issuerEvidence.holder && h('p',null,'Registered Holder: ',h('strong',null,evidence.issuerEvidence.holder)),
-              evidence.issuerEvidence.id && h('p',null,'Official ID: ',h('strong',null,evidence.issuerEvidence.id)),
-              evidence.issuerEvidence.course && h('p',null,'Course: ',h('strong',null,evidence.issuerEvidence.course)),
-              evidence.issuerEvidence.score && h('p',null,'Score: ',h('strong',null,evidence.issuerEvidence.score+'%')),
-              evidence.issuerEvidence.status && h('p',null,'Registry Status: ',h('strong',null,evidence.issuerEvidence.status)),
-              evidence.issuerEvidence.source && h('a',{href:evidence.issuerEvidence.source,target:'_blank',rel:'noopener noreferrer',className:'inline-block mt-1 font-semibold underline'},'View official issuer record')),
-            h('ul',{className:'mt-3 space-y-1.5 text-xs'},evidence.checks.map(check=>{
-              const cBad=/mismatch|conflicting|missing/i.test(check.status);
-              const cGood=/matched|decoded|plausible/i.test(check.status);
-              const chipStyle = cBad ? { background:'#fee2e2', color:'#991b1b' } : cGood ? { background:'#d1fae5', color:'#065f46' } : { background:'#fef3c7', color:'#92400e' };
-              return h('li',{key:check.name,className:'rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2',style:{background:'rgba(255,255,255,0.88)',border:'1px solid #e2e8f0',color:'#0f172a'}},
-                h('span',{className:'font-semibold'},check.name),
-                h('span',{className:'rounded-full px-2 py-0.5 text-[11px] font-bold',style:chipStyle},check.status),
-                h('p',{className:'w-full',style:{color:'#475569'}},check.detail));
-            })),
-            h('button',{type:'button',className:button+' mt-3',style:{background:'#ffffff',color:'#0f172a'},onClick:()=>shareReport(evidence,emptyReview(),id)},'Download full evidence report')
+              h('span',{style:badgeStyle},mismatch?'✕ MISMATCH':issuerMatched?'✓ MATCH':'UNVERIFIED'),
+              h('span',{className:'text-xs font-medium',style:{color:'#64748b'}},(evidence.credentialType||'Certificate')+' · '+evidence.filename)),
+            h('p',{className:'mt-2 text-xs font-semibold',style:{color:mismatch?'#b91c1c':issuerMatched?'#047857':'#92400e'}},reason),
+            h('dl',{className:'mt-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs'},
+              extractedRows.map(row=>h('div',{key:row.label,className:'rounded-lg px-2.5 py-1.5',style:{background:'#f8fafc',border:'1px solid #e2e8f0'}},
+                h('dt',{className:'text-[10px]',style:{color:'#64748b'}},row.label),
+                h('dd',{className:'font-semibold break-words'},row.vals.join(' / ')||'—'))),
+              evidence.issuerEvidence && h('div',{className:'rounded-lg px-2.5 py-1.5',style:{background:mismatch?'#fef2f2':'#ecfdf5',border:'1px solid '+(mismatch?'#fecaca':'#a7f3d0')}},
+                h('dt',{className:'text-[10px]',style:{color:'#64748b'}},'Official Registry ('+(evidence.issuerEvidence.issuer||'Issuer')+')'),
+                h('dd',{className:'font-bold'},(evidence.issuerEvidence.holder||'Issued')+' · '+(evidence.issuerEvidence.status||'OK')))),
+            h('div',{className:'mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]'},
+              ...evidence.checks.map(check=>{
+                const cBad=/mismatch|conflicting|missing/i.test(check.status), cGood=/matched|decoded|plausible/i.test(check.status);
+                const chipStyle = cBad ? { background:'#fee2e2', color:'#991b1b' } : cGood ? { background:'#d1fae5', color:'#065f46' } : { background:'#f1f5f9', color:'#475569' };
+                return h('span',{key:check.name,className:'rounded-full px-2 py-0.5 font-semibold',style:chipStyle},check.name+': '+check.status);
+              }),
+              evidence.issuerEvidence?.source && h('a',{href:evidence.issuerEvidence.source,target:'_blank',rel:'noopener noreferrer',className:'ml-auto font-semibold underline',style:{color:'#0f172a'}},'Record ↗')),
+            h('button',{type:'button',className:button+' mt-2.5 text-xs',style:{background:'#f8fafc',color:'#0f172a',padding:'0.35rem 0.75rem'},onClick:()=>shareReport(evidence,emptyReview(),id)},'Download report')
           );
         })
       );
