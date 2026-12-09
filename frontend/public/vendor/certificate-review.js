@@ -79,16 +79,53 @@
     await checkIssuer(report);
     const issuer = report.checks.find(check => check.name === 'Issuer record');
     const qrMismatch = report.qrCodes.some(code => code.comparisons.some(item => item.status === 'Mismatch'));
+    const issuerMatched = report.status === 'Issuer record matched';
     const mismatch = report.status === 'Credential mismatch' || qrMismatch;
+    const qrReason = qrMismatch
+      ? report.qrCodes.flatMap(code => code.comparisons.filter(item => item.status === 'Mismatch').map(item =>
+          `${item.field}: QR shows "${item.qrValues.join(' / ') || 'none'}" vs printed "${item.printedValues.join(' / ') || 'not extracted'}"`
+        )).join('; ')
+      : '';
+    const reason = mismatch
+      ? (report.status === 'Credential mismatch' ? (issuer?.detail || qrReason || 'Scanned fields conflict with the official issuer record.') : (qrReason || 'The QR payload and printed certificate disagree.'))
+      : issuerMatched
+        ? (issuer?.detail || 'All checked certificate fields and the official issuer record match.')
+        : (issuer?.detail || report.checks.find(c => c.status !== 'Format plausible')?.detail || 'No issuer confirmation was available for automatic verification.');
+    const extractedFields = fields.map(([key, label]) => ({
+      key,
+      label,
+      values: (report.fields[key] || []).map(item => item.value)
+    })).filter((entry, idx) => entry.values.length > 0 || idx < 4);
+    const holderNames = report.fields.holder.map(item => item.value);
+    const issuerHolder = report.issuerEvidence?.holder;
     return {
-      verdict:mismatch?'MISMATCH':report.status==='Issuer record matched'?'MATCH':'UNVERIFIED',
-      details:[
-        ...report.fields.holder.map(field=>'Printed holder: '+field.value),
-        ...report.fields.serial.map(field=>'Credential ID: '+field.value),
+      verdict: mismatch ? 'MISMATCH' : issuerMatched ? 'MATCH' : 'UNVERIFIED',
+      status: mismatch ? 'FAILED' : issuerMatched ? 'VERIFIED' : 'NEEDS_REVIEW',
+      reason,
+      credentialType: report.credentialType || 'Certificate',
+      filename: report.filename || page.fileName || '',
+      extractedFields,
+      issuerRecord: report.issuerEvidence ? {
+        ...report.issuerEvidence,
+        holderMismatch: Boolean(issuerHolder && holderNames.length && normalize(holderNames[0]) !== normalize(issuerHolder))
+      } : null,
+      checks: report.checks,
+      qrSummary: report.qrCodes.map(code => ({
+        page: code.page,
+        content: code.content,
+        destinationHost: code.destinationHost,
+        issuerLookup: code.issuerLookup,
+        comparisons: code.comparisons
+      })),
+      details: [
+        ...report.fields.holder.map(field => 'Printed holder: ' + field.value),
+        ...report.fields.serial.map(field => 'Credential ID: ' + field.value),
+        ...report.fields.issuer.map(field => 'Issuer: ' + field.value),
+        ...report.fields.title.map(field => 'Qualification: ' + field.value),
         issuer?.detail,
-        qrMismatch?'The QR and printed certificate disagree.':null
+        qrMismatch ? ('QR conflict: ' + (qrReason || 'The QR and printed certificate disagree.')) : null
       ].filter(Boolean),
-      source:report.issuerEvidence?.source
+      source: report.issuerEvidence?.source
     };
   };
   function loadQr() {
@@ -430,7 +467,7 @@
       } finally { await official.destroy(); }
       const holder=cs50Holder(text);
       if(!holder || !cs50Ids(text).includes(id)) return;
-      report.issuerEvidence={source:'https://cs50.harvard.edu/certificates/'+id,checkedAt:new Date().toISOString(),holder,status:'Issued'};
+      report.issuerEvidence={source:'https://cs50.harvard.edu/certificates/'+id,checkedAt:new Date().toISOString(),holder,id,issuer:'Harvard CS50',status:'Issued'};
       const scanned=report.fields.holder[0].value;
       if(normalize(scanned)!==normalize(holder)){
         report.status='Credential mismatch';
@@ -467,7 +504,7 @@
       const response=await fetch(issuerLookupUrl('nptel',ids[0]),{cache:'no-store',signal:AbortSignal.timeout(11000)});
       const {record}=await response.json();
       if(!response.ok || !record || record.id!==ids[0] || record.status!=='LIVE' || !record.holder || !record.course || !record.score) return;
-      report.issuerEvidence={source:record.url,checkedAt:new Date().toISOString(),status:record.status,holder:record.holder,course:record.course,score:record.score};
+      report.issuerEvidence={source:record.url,checkedAt:new Date().toISOString(),status:record.status,holder:record.holder,id:record.id,issuer:'NPTEL',course:record.course,score:record.score};
       const mismatch=[['holder',holder],['course',course],['score',score]].filter(([key,value])=>
         key==='score' ? Number(value)!==Number(record[key]) : normalize(value)!==normalize(record[key]));
       if(mismatch.length){
@@ -510,7 +547,7 @@
       });
       const {record} = await response.json();
       if (!response.ok || !record || record.id !== credentialId || typeof record.holder !== 'string') return;
-      report.issuerEvidence = { source:record.url, checkedAt:new Date().toISOString(), holder:record.holder, status:record.status };
+      report.issuerEvidence = { source:record.url, checkedAt:new Date().toISOString(), holder:record.holder, id:credentialId, issuer:'Creadefy', status:record.status };
       if (record.status !== 'ISSUED') {
         report.status = 'Manual review required';
         check.status = 'Issuer record requires review';
@@ -845,7 +882,7 @@ ${comparisons ? '<h2>QR comparisons</h2><ul>' + comparisons + '</ul>' : ''}
     }
 
     if (compact) {
-      return h('section', { className:'space-y-3 px-5 pb-7 lg:px-8 text-slate-900', 'aria-label':'Certificate check results' },
+      return h('section', { className:'space-y-4 px-5 pb-7 lg:px-8 text-slate-900', 'aria-label':'Certificate check results' },
         h('p',{role:'status',className:'text-sm text-slate-700'},status),
         ...scanResults.map(({evidence,id}) => {
           const qrMismatch=evidence.qrCodes.some(code=>code.comparisons.some(item=>item.status==='Mismatch'));
@@ -853,17 +890,59 @@ ${comparisons ? '<h2>QR comparisons</h2><ul>' + comparisons + '</ul>' : ''}
           const mismatch=evidence.status==='Credential mismatch' || qrMismatch;
           const title=mismatch?'MISMATCH':issuerMatched?'MATCH':'UNVERIFIED';
           const issuer=evidence.checks.find(check=>check.name==='Issuer record');
+          const qrReason=qrMismatch
+            ? evidence.qrCodes.flatMap(code=>code.comparisons.filter(item=>item.status==='Mismatch').map(item=>`${item.field}: QR "${item.qrValues.join(' / ') || 'none'}" vs printed "${item.printedValues.join(' / ') || 'not extracted'}"`)).join('; ')
+            : '';
           const reason=mismatch && evidence.status!=='Credential mismatch'
-            ? 'The QR data and printed certificate disagree.'
-            : issuer?.detail;
-          return h('article',{key:id,className:card},
-            h('h2',{className:'text-3xl sm:text-4xl font-extrabold '+(mismatch?'text-rose-700':issuerMatched?'text-emerald-700':'text-slate-700')},title),
-            h('p',{className:'mt-1 text-sm font-semibold break-words'},evidence.filename),
-            h('p',{className:'mt-2 text-sm text-slate-700'},reason),
-            h('p',{className:'mt-1 text-sm text-slate-600'},evidence.qrCodes.length
-              ? 'QR decoded · Credential ID ' + (evidence.fields.serial.map(item=>item.value).join(' / ') || 'not extracted')
-              : 'No readable QR · Credential ID ' + (evidence.fields.serial.map(item=>item.value).join(' / ') || 'not extracted')),
-            h('button',{type:'button',className:button+' mt-3',onClick:()=>shareReport(evidence,emptyReview(),id)},'Download report')
+            ? ('The QR data and printed certificate disagree. ' + qrReason).trim()
+            : (issuer?.detail || 'No issuer confirmation obtained.');
+          const articleStyle = mismatch
+            ? { background: '#fef2f2', border: '2px solid #ef4444', color: '#7f1d1d', borderRadius: '1rem', padding: '1.25rem' }
+            : issuerMatched
+              ? { background: '#ecfdf5', border: '2px solid #10b981', color: '#064e3b', borderRadius: '1rem', padding: '1.25rem' }
+              : { background: '#fffbeb', border: '2px solid #f59e0b', color: '#78350f', borderRadius: '1rem', padding: '1.25rem' };
+          const badgeStyle = {
+            display: 'inline-block', borderRadius: '9999px', padding: '0.25rem 0.85rem',
+            fontSize: '0.85rem', fontWeight: 800, letterSpacing: '0.04em', color: '#ffffff',
+            background: mismatch ? '#dc2626' : issuerMatched ? '#16a34a' : '#d97706'
+          };
+          const reasonStyle = mismatch
+            ? { background: '#fee2e2', borderLeft: '4px solid #dc2626', color: '#7f1d1d', borderRadius: '0.75rem', padding: '0.75rem' }
+            : issuerMatched
+              ? { background: '#d1fae5', borderLeft: '4px solid #16a34a', color: '#064e3b', borderRadius: '0.75rem', padding: '0.75rem' }
+              : { background: '#fef3c7', borderLeft: '4px solid #d97706', color: '#78350f', borderRadius: '0.75rem', padding: '0.75rem' };
+          const extractedRows=fields.map(([key,label])=>({label,vals:(evidence.fields[key]||[]).map(item=>item.value)})).filter((item,idx)=>item.vals.length>0||idx<4);
+          return h('article',{key:id,style:articleStyle},
+            h('div',{className:'flex flex-wrap items-center justify-between gap-2'},
+              h('span',{style:badgeStyle},title),
+              h('span',{className:'text-xs font-semibold',style:{opacity:0.85}},evidence.credentialType||'Certificate')),
+            h('p',{className:'mt-2 text-sm font-semibold break-words'},evidence.filename),
+            h('div',{className:'mt-3 text-sm',style:reasonStyle},
+              h('p',{className:'text-[11px] font-bold uppercase tracking-wider mb-1'},mismatch?'Why it mismatched':issuerMatched?'Why it matched':'Status reason'),
+              h('p',{className:'font-medium'},reason)),
+            h('dl',{className:'mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs'},
+              extractedRows.map(row=>h('div',{key:row.label,className:'rounded-xl p-2.5',style:{background:'rgba(255,255,255,0.9)',border:'1px solid #cbd5e1',color:'#0f172a'}},
+                h('dt',{className:'font-medium',style:{color:'#475569'}},row.label),
+                h('dd',{className:'font-semibold break-words mt-0.5'},row.vals.join(' / ')||'Not extracted')))),
+            evidence.issuerEvidence && h('div',{className:'mt-3 rounded-xl p-3 text-xs space-y-1',style:{background:'#ffffff',border:'1px solid #cbd5e1',color:'#0f172a'}},
+              h('p',{className:'font-bold uppercase tracking-wider text-[11px]',style:{color:'#475569'}},'Official Issuer Registry Record'),
+              evidence.issuerEvidence.issuer && h('p',null,'Issuer: ',h('strong',null,evidence.issuerEvidence.issuer)),
+              evidence.issuerEvidence.holder && h('p',null,'Registered Holder: ',h('strong',null,evidence.issuerEvidence.holder)),
+              evidence.issuerEvidence.id && h('p',null,'Official ID: ',h('strong',null,evidence.issuerEvidence.id)),
+              evidence.issuerEvidence.course && h('p',null,'Course: ',h('strong',null,evidence.issuerEvidence.course)),
+              evidence.issuerEvidence.score && h('p',null,'Score: ',h('strong',null,evidence.issuerEvidence.score+'%')),
+              evidence.issuerEvidence.status && h('p',null,'Registry Status: ',h('strong',null,evidence.issuerEvidence.status)),
+              evidence.issuerEvidence.source && h('a',{href:evidence.issuerEvidence.source,target:'_blank',rel:'noopener noreferrer',className:'inline-block mt-1 font-semibold underline'},'View official issuer record')),
+            h('ul',{className:'mt-3 space-y-1.5 text-xs'},evidence.checks.map(check=>{
+              const cBad=/mismatch|conflicting|missing/i.test(check.status);
+              const cGood=/matched|decoded|plausible/i.test(check.status);
+              const chipStyle = cBad ? { background:'#fee2e2', color:'#991b1b' } : cGood ? { background:'#d1fae5', color:'#065f46' } : { background:'#fef3c7', color:'#92400e' };
+              return h('li',{key:check.name,className:'rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2',style:{background:'rgba(255,255,255,0.88)',border:'1px solid #e2e8f0',color:'#0f172a'}},
+                h('span',{className:'font-semibold'},check.name),
+                h('span',{className:'rounded-full px-2 py-0.5 text-[11px] font-bold',style:chipStyle},check.status),
+                h('p',{className:'w-full',style:{color:'#475569'}},check.detail));
+            })),
+            h('button',{type:'button',className:button+' mt-3',style:{background:'#ffffff',color:'#0f172a'},onClick:()=>shareReport(evidence,emptyReview(),id)},'Download full evidence report')
           );
         })
       );
@@ -930,10 +1009,46 @@ ${comparisons ? '<h2>QR comparisons</h2><ul>' + comparisons + '</ul>' : ''}
         ),
         h('p', { role: 'status', className: 'mt-3 text-sm text-slate-700' }, status)
       ),
-      report && h('div', { className: card },
-        h('h2', { className: 'text-xl font-bold' }, 'Certificate Intelligence Report'),
-        h('p', { className: 'mt-1 break-all text-sm text-slate-600' }, (report.credentialType || 'Certificate') + ' · ' + report.filename + ' · ' + report.pageCount + ' page(s)'),
-        h('p', { className: 'mt-2 font-semibold' }, report.status),
+      report && h('div', {
+        className: card,
+        style: report.status === 'Credential mismatch'
+          ? { background: '#fef2f2', border: '2px solid #ef4444', color: '#7f1d1d' }
+          : report.status === 'Issuer record matched'
+            ? { background: '#ecfdf5', border: '2px solid #10b981', color: '#064e3b' }
+            : { background: '#fffbeb', border: '2px solid #f59e0b', color: '#78350f' }
+      },
+        h('div', { className: 'flex flex-wrap items-center justify-between gap-2' },
+          h('h2', { className: 'text-xl font-bold' }, 'Certificate Intelligence Report'),
+          h('span', {
+            style: {
+              display: 'inline-block', borderRadius: '9999px', padding: '0.25rem 0.85rem',
+              fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#ffffff',
+              background: report.status === 'Credential mismatch' ? '#dc2626' : report.status === 'Issuer record matched' ? '#16a34a' : '#d97706'
+            }
+          }, report.status === 'Credential mismatch' ? 'MISMATCH' : report.status === 'Issuer record matched' ? 'MATCH' : report.status)
+        ),
+        h('p', { className: 'mt-1 break-all text-sm', style: { opacity: 0.85 } }, (report.credentialType || 'Certificate') + ' · ' + report.filename + ' · ' + report.pageCount + ' page(s)'),
+        (() => {
+          const issuerChk = report.checks.find(item => item.name === 'Issuer record');
+          const reasonStyle = report.status === 'Credential mismatch'
+            ? { background: '#fee2e2', borderLeft: '4px solid #dc2626', color: '#7f1d1d', borderRadius: '0.75rem', padding: '0.75rem' }
+            : report.status === 'Issuer record matched'
+              ? { background: '#d1fae5', borderLeft: '4px solid #16a34a', color: '#064e3b', borderRadius: '0.75rem', padding: '0.75rem' }
+              : { background: '#fef3c7', borderLeft: '4px solid #d97706', color: '#78350f', borderRadius: '0.75rem', padding: '0.75rem' };
+          return h('div', { className: 'mt-3 text-sm', style: reasonStyle },
+            h('p', { className: 'text-[11px] font-bold uppercase tracking-wider mb-0.5' }, report.status === 'Credential mismatch' ? 'Why it mismatched' : report.status === 'Issuer record matched' ? 'Why it matched' : 'Verification summary'),
+            h('p', { className: 'font-semibold' }, issuerChk?.detail || report.status)
+          );
+        })(),
+        report.issuerEvidence && h('div', { className: 'mt-3 rounded-xl p-3 text-xs grid sm:grid-cols-2 gap-2', style: { background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a' } },
+          report.issuerEvidence.issuer && h('p', null, 'Official Issuer: ', h('strong', null, report.issuerEvidence.issuer)),
+          report.issuerEvidence.holder && h('p', null, 'Registered Holder: ', h('strong', null, report.issuerEvidence.holder)),
+          report.issuerEvidence.id && h('p', null, 'Official ID: ', h('strong', null, report.issuerEvidence.id)),
+          report.issuerEvidence.status && h('p', null, 'Registry Status: ', h('strong', null, report.issuerEvidence.status)),
+          report.issuerEvidence.course && h('p', null, 'Course: ', h('strong', null, report.issuerEvidence.course)),
+          report.issuerEvidence.score && h('p', null, 'Score: ', h('strong', null, report.issuerEvidence.score + '%')),
+          report.issuerEvidence.source && h('a', { href: report.issuerEvidence.source, target: '_blank', rel: 'noopener noreferrer', className: 'underline font-semibold sm:col-span-2' }, 'Open official issuer record')
+        ),
         h('dl', { className: 'mt-4 grid gap-3 sm:grid-cols-2' }, fields.map(([key, label]) =>
           h('div', { key }, h('dt', { className: 'text-sm font-semibold' }, label),
             h('dd', { className: 'text-sm break-words' }, report.fields[key].map(entry =>
