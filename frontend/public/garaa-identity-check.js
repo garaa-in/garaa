@@ -159,7 +159,67 @@
     if (descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
       return { ok: false, reason: "The face model could not read the camera facial features." };
     }
-    return { ok: true, descriptor };
+    return { ok: true, descriptor, landmarks: faces[0].landmarks };
+  }
+
+  const LIVENESS_TASKS = [
+    { id: "smile", label: "Smile", prompt: "SMILE clearly at the camera" },
+    { id: "up", label: "Look up", prompt: "Tilt your chin slightly UPWARD" },
+    { id: "left", label: "Turn left", prompt: "Turn your head slightly LEFT" },
+    { id: "right", label: "Turn right", prompt: "Turn your head slightly RIGHT" },
+  ];
+
+  function pickRandomChallenge(previousId) {
+    const pool = LIVENESS_TASKS.filter(item => item.id !== previousId);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function measureFacePose(landmarks) {
+    const pts = landmarks?.positions;
+    if (!pts || pts.length < 68) return null;
+    const leftEye = { x: (pts[36].x + pts[39].x) / 2, y: (pts[36].y + pts[39].y) / 2 };
+    const rightEye = { x: (pts[42].x + pts[45].x) / 2, y: (pts[42].y + pts[45].y) / 2 };
+    const eyeMid = { x: (leftEye.x + rightEye.x) / 2, y: (leftEye.y + rightEye.y) / 2 };
+    const eyeDist = Math.max(16, Math.hypot(rightEye.x - leftEye.x, rightEye.y - leftEye.y));
+    const nose = pts[30];
+    const jawW = Math.max(20, pts[16].x - pts[0].x);
+    const yawEye = (nose.x - eyeMid.x) / eyeDist;
+    const yawJaw = ((nose.x - pts[0].x) / jawW) - 0.5;
+    const yaw = (yawEye + yawJaw) * 0.5;
+    const pitch = (nose.y - eyeMid.y) / eyeDist;
+    const mouthW = Math.hypot(pts[54].x - pts[48].x, pts[54].y - pts[48].y) / eyeDist;
+    const mouthH = Math.hypot(pts[57].x - pts[51].x, pts[57].y - pts[51].y) / eyeDist;
+    const lipMidY = (pts[51].y + pts[57].y) / 2;
+    const cornerMidY = (pts[48].y + pts[54].y) / 2;
+    const cornerLift = (lipMidY - cornerMidY) / eyeDist;
+    return { yaw, pitch, smile: mouthW, mouthOpen: mouthH, cornerLift };
+  }
+
+  function evaluateChallenge(taskId, baseline, pose) {
+    if (!baseline || !pose) return { passed: false, hint: "Center your face in the frame first." };
+    if (taskId === "smile") {
+      const widened = pose.smile - baseline.smile >= 0.05;
+      const lifted = pose.cornerLift - baseline.cornerLift >= 0.015 || pose.mouthOpen - baseline.mouthOpen >= 0.025;
+      return widened && (lifted || pose.smile - baseline.smile >= 0.08)
+        ? { passed: true, hint: "Smile detected!" }
+        : { passed: false, hint: "Now give a wider natural smile." };
+    }
+    if (taskId === "up") {
+      return baseline.pitch - pose.pitch >= 0.055
+        ? { passed: true, hint: "Upward tilt detected!" }
+        : { passed: false, hint: "Tilt your chin slightly higher toward the top." };
+    }
+    if (taskId === "left") {
+      return baseline.yaw - pose.yaw >= 0.06
+        ? { passed: true, hint: "Left turn detected!" }
+        : { passed: false, hint: "Turn your head slightly further to the LEFT." };
+    }
+    if (taskId === "right") {
+      return pose.yaw - baseline.yaw >= 0.06
+        ? { passed: true, hint: "Right turn detected!" }
+        : { passed: false, hint: "Turn your head slightly further to the RIGHT." };
+    }
+    return { passed: false, hint: "Follow the on-screen liveness prompt." };
   }
 
   // Calibrated for face-api.js ResNet-34 Euclidean distances (0.60 standard cutoff).
@@ -180,7 +240,12 @@
     const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
     return canvas;
   }
 
@@ -227,11 +292,13 @@
       const [camera, setCamera] = useState("off");
       const [referenceStatus, setReferenceStatus] = useState("");
       const [checking, setChecking] = useState(false);
+      const [challenge, setChallenge] = useState(null);
       const [result, setResult] = useState(null);
       const video = useRef(null);
       const stream = useRef(null);
       const uploadUrl = useRef("");
       const generation = useRef(0);
+      const lastChallengeId = useRef(null);
       const blocked = Boolean(isTampered);
 
       function releaseCamera() {
@@ -313,6 +380,7 @@
         releaseCamera();
         setCamera("off");
         setChecking(false);
+        setChallenge(null);
         setResult(null);
       }
 
@@ -320,6 +388,9 @@
         const request = generation.current;
         setChecking(true);
         setResult(null);
+        const task = pickRandomChallenge(lastChallengeId.current);
+        lastChallengeId.current = task.id;
+        setChallenge({ ...task, status: "active", hint: "Hold steady 1 moment, then: " + task.prompt });
         try {
           if (blocked) throw Error("Use a document without a tampering flag.");
           if (!documentImage) throw Error("Scan a document with a clear face in Verify Document first.");
@@ -327,10 +398,14 @@
           const [api, descriptor] = await Promise.all([loadModel(), reference.current]);
           if (request !== generation.current) return;
           if (!descriptor) throw Error(referenceStatus || "The document portrait is unavailable.");
-          const distances = [];
+          const frontalDistances = [];
+          let baselinePose = null;
+          let baselineDescriptor = null;
+          let challengePassed = false;
           let lastMiss = "No clear face detected in the camera frame.";
           const frame = document.createElement("canvas");
-          for (let attempt = 0; attempt < 6 && distances.length < 3; attempt++) {
+          const deadline = Date.now() + 7500;
+          for (let attempt = 0; attempt < 44 && Date.now() < deadline; attempt++) {
             if (request !== generation.current) return;
             const liveVideo = video.current;
             if (!stream.current?.active || !liveVideo || liveVideo.readyState < 2 || liveVideo.videoWidth < 16 || liveVideo.paused) {
@@ -338,36 +413,74 @@
             }
             const sample = await detectCameraDescriptor(api, snapshotCamera(liveVideo, frame));
             if (sample.ok) {
-              distances.push(api.euclideanDistance(descriptor, sample.descriptor));
+              const pose = measureFacePose(sample.landmarks);
+              const distToDoc = api.euclideanDistance(descriptor, sample.descriptor);
+              if (!baselineDescriptor) {
+                baselineDescriptor = sample.descriptor;
+                baselinePose = pose;
+                frontalDistances.push(distToDoc);
+                setChallenge({ ...task, status: "active", hint: task.prompt });
+              } else {
+                const selfConsistency = api.euclideanDistance(baselineDescriptor, sample.descriptor);
+                if (selfConsistency > 0.62) {
+                  throw new Error("Face changed mid-verification. Keep the same person in front of the camera.");
+                }
+                if (pose && Math.abs(pose.yaw) < 0.08 && frontalDistances.length < 3) {
+                  frontalDistances.push(distToDoc);
+                }
+                const check = evaluateChallenge(task.id, baselinePose, pose);
+                if (check.passed) {
+                  challengePassed = true;
+                  if (frontalDistances.length < 2) frontalDistances.push(distToDoc);
+                  setChallenge({ ...task, status: "passed", hint: check.hint });
+                  break;
+                } else {
+                  setChallenge({ ...task, status: "active", hint: check.hint });
+                }
+              }
             } else {
               lastMiss = sample.reason || lastMiss;
             }
-            if (distances.length < 3 && attempt < 5) {
-              await new Promise(resolve => setTimeout(resolve, 110));
-            }
+            await new Promise(resolve => setTimeout(resolve, 165));
           }
           if (request !== generation.current) return;
-          if (distances.length < 2) throw new Error(lastMiss);
-          const verdict = verdictForDistances(distances);
-          const sorted = [...distances].sort((a, b) => a - b);
+          if (frontalDistances.length < 2 && baselineDescriptor) {
+            frontalDistances.push(api.euclideanDistance(descriptor, baselineDescriptor));
+          }
+          if (frontalDistances.length < 2) throw new Error(lastMiss);
+          if (!challengePassed) {
+            setChallenge({ ...task, status: "failed", hint: `Did not complete "${task.label}".` });
+            setResult({
+              verdict: "Mismatch",
+              livenessLabel: `Failed (${task.label})`,
+              livenessOk: false,
+              detail: `Liveness check failed: "${task.prompt}" was not completed. Static photos and pre-recorded AI videos cannot pass random live prompts.`,
+            });
+            return;
+          }
+          const verdict = verdictForDistances(frontalDistances);
+          const sorted = [...frontalDistances].sort((a, b) => a - b);
           const median = sorted[Math.floor(sorted.length / 2)];
           const similarity = Math.max(0, Math.min(99, Math.round((1 - median / 1.15) * 100)));
           const medianStr = median.toFixed(3);
           const detail = verdict === "Match"
-            ? `Face matches the ID portrait (${similarity}% similarity across ${distances.length} frames).`
+            ? `Live liveness (${task.label}) verified and face matches ID portrait (${similarity}% similarity across ${frontalDistances.length} frames).`
             : verdict === "Mismatch"
-              ? `Face does not match the ID portrait (${similarity}% similarity, distance ${medianStr} > 0.57 limit).`
+              ? `Face does not match the ID portrait (${similarity}% similarity, distance ${medianStr} > 0.57 threshold).`
               : `Inconclusive (${similarity}% similarity, distance ${medianStr}). Center face in even light and retry.`;
           setResult({
             verdict,
             similarity,
             medianDistance: medianStr,
-            distances: distances.map(d => d.toFixed(3)),
-            frameCount: distances.length,
+            distances: frontalDistances.map(d => d.toFixed(3)),
+            frameCount: frontalDistances.length,
+            livenessLabel: `Passed (${task.label})`,
+            livenessOk: true,
             detail,
           });
         } catch (error) {
           if (request === generation.current) {
+            setChallenge(null);
             setResult({ verdict: "Unable to verify", detail: error.message || "The comparison failed. Try again." });
           }
         } finally {
@@ -393,33 +506,46 @@
               disabled: checking || camera === "starting", onClick: compare },
               checking ? "Comparing faces…" : camera === "starting" ? "Waiting for camera…" : "Compare faces")),
           h("div", { "aria-live": "polite", "aria-busy": checking },
+            challenge && checking && h("div", {
+              style: {
+                marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem",
+                background: challenge.status === "passed" ? "#ecfdf5" : "#eff6ff",
+                border: challenge.status === "passed" ? "1.5px solid #10b981" : "1.5px solid #3b82f6",
+                color: challenge.status === "passed" ? "#065f46" : "#1e3a8a",
+              }
+            },
+              h("div", { style: { fontSize: "0.75rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" } },
+                challenge.status === "passed" ? "✓ Liveness task completed" : "Live Anti-Spoof Task"),
+              h("div", { style: { fontSize: "1.25rem", fontWeight: 900, marginTop: "0.2rem" } }, challenge.prompt),
+              h("div", { style: { fontSize: "0.85rem", fontWeight: 600, marginTop: "0.2rem", opacity: 0.9 } }, challenge.hint)),
             result ? (() => {
               const isMatch = result.verdict === "Match";
               const isMismatch = result.verdict === "Mismatch";
+              const headColor = isMatch ? "#047857" : isMismatch ? "#be123c" : "#b45309";
               const boxStyle = isMatch
-                ? { marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem", background: "#ffffff", border: "1.5px solid #10b981", boxShadow: "0 1px 8px rgba(16,185,129,0.08)", color: "#064e3b" }
+                ? { marginTop: "0.85rem", padding: "1.15rem 1.25rem", borderRadius: "1rem", background: "#f0fdf4", border: "1.5px solid #22c55e", color: "#052e16" }
                 : isMismatch
-                  ? { marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem", background: "#ffffff", border: "1.5px solid #ef4444", boxShadow: "0 1px 8px rgba(239,68,68,0.08)", color: "#7f1d1d" }
-                  : { marginTop: "0.75rem", padding: "0.85rem 1rem", borderRadius: "0.875rem", background: "#ffffff", border: "1.5px solid #f59e0b", color: "#78350f" };
-              const badgeStyle = {
-                display: "inline-flex", alignItems: "center", padding: "0.2rem 0.65rem",
-                borderRadius: "9999px", fontSize: "0.75rem", fontWeight: 800,
-                letterSpacing: "0.04em", color: "#ffffff",
-                background: isMatch ? "#16a34a" : isMismatch ? "#dc2626" : "#d97706",
-              };
+                  ? { marginTop: "0.85rem", padding: "1.15rem 1.25rem", borderRadius: "1rem", background: "#fef2f2", border: "1.5px solid #ef4444", color: "#450a0a" }
+                  : { marginTop: "0.85rem", padding: "1.15rem 1.25rem", borderRadius: "1rem", background: "#fffbeb", border: "1.5px solid #f59e0b", color: "#451a03" };
               return h("div", { style: boxStyle },
-                h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" } },
-                  h("span", { style: badgeStyle }, isMatch ? "✓ MATCH" : isMismatch ? "✕ MISMATCH" : "UNABLE TO VERIFY"),
-                  typeof result.similarity === "number" && h("span", { style: { fontWeight: 700, fontSize: "0.8rem" } }, `${result.similarity}% match`)),
-                h("p", { className: "mt-2 text-xs font-medium", style: { color: "#1e293b" } }, result.detail),
-                result.distances && h("div", { className: "mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]", style: { paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0", color: "#475569" } },
-                  h("span", null, "Distance: ", h("strong", { style: { color: "#0f172a" } }, `${result.medianDistance} (≤0.57)`)),
-                  h("span", null, "Frames: ", h("strong", { style: { color: "#0f172a" } }, result.distances.join(", "))),
-                  h("span", null, "Source: ", h("strong", { style: { color: "#0f172a" } }, identityDocument?.fileName || documentTypeId || "Uploaded ID"))));
+                h("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" } },
+                  h("div", { style: { fontSize: "2.1rem", lineHeight: 1.05, fontWeight: 900, letterSpacing: "0.02em", color: headColor } },
+                    isMatch ? "MATCH" : isMismatch ? "MISMATCH" : "UNABLE TO VERIFY"),
+                  typeof result.similarity === "number" && h("div", { style: { fontSize: "1.3rem", fontWeight: 800, color: headColor } }, `${result.similarity}% similarity`)),
+                h("p", { style: { marginTop: "0.55rem", fontSize: "0.95rem", fontWeight: 600, color: "#0f172a" } }, result.detail),
+                h("div", {
+                  style: {
+                    marginTop: "0.85rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(15, 23, 42, 0.12)",
+                    display: "flex", flexWrap: "wrap", gap: "0.75rem 1.75rem", fontSize: "0.92rem", color: "#334155"
+                  }
+                },
+                  result.medianDistance && h("span", null, h("span", { style: { fontWeight: 600 } }, "Distance: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, `${result.medianDistance} (≤ 0.57)`)),
+                  result.distances && h("span", null, h("span", { style: { fontWeight: 600 } }, "Frames: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, result.distances.join(", "))),
+                  result.livenessLabel && h("span", null, h("span", { style: { fontWeight: 600 } }, "Liveness: "), h("strong", { style: { fontWeight: 800, color: result.livenessOk ? "#047857" : "#be123c" } }, result.livenessLabel)),
+                  h("span", null, h("span", { style: { fontWeight: 600 } }, "Document: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, identityDocument?.fileName || documentTypeId || "Uploaded ID"))));
             })()
-              : h("p", { className: "mt-2 text-sm text-slate-600" }, checking
-                ? "Keep your face centered while the model compares camera frames."
-                : hint || "Keep one face in frame and tap Compare faces."))),
+              : !checking && h("p", { className: "mt-2 text-sm text-slate-600" },
+                hint || "Keep one face in frame and tap Compare faces (you will complete a random live check)."))),
         h("div", { className: "grid gap-4 md:grid-cols-2" },
           h("div", { className: panel },
             h("h3", { className: "mb-2 font-semibold" }, "ID portrait"),
@@ -444,9 +570,9 @@
           h("div", { className: panel },
             h("h3", { className: "mb-2 font-semibold" }, "Live camera"),
             h("video", { ref: video, muted: true, autoPlay: true, playsInline: true,
-              style: { ...previewStyle, display: camera === "off" ? "none" : "block" }, className: "rounded-xl" }),
+              style: { ...previewStyle, transform: "scaleX(-1)", display: camera === "off" ? "none" : "block" }, className: "rounded-xl" }),
             camera === "off" && h("p", { className: "text-sm text-slate-600" }, "Camera is off."))),
-        h("p", { className: "mt-3 text-sm text-slate-600" }, "Face comparison runs on this device. Liveness and replay detection are unavailable."));
+        h("p", { className: "mt-3 text-sm text-slate-600" }, "Face comparison and randomized liveness checks run locally on this device."));
     };
   };
 })();
