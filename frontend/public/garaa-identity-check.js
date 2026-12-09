@@ -2,21 +2,26 @@
   "use strict";
 
   // face-api.js 0.22.2 and its model weights are served from this app.
-  const scriptUrl = "/vendor/face-api/face-api.min.js";
-  const weightsUrl = "/vendor/face-api";
+  const scriptBase = document.currentScript?.src
+    ? new URL(".", document.currentScript.src)
+    : new URL("./", window.location.href);
+  const scriptUrl = new URL("vendor/face-api/face-api.min.js", scriptBase).href;
+  const weightsUrl = new URL("vendor/face-api", scriptBase).href.replace(/\/$/, "");
   let modelPromise;
 
   function loadModel() {
     if (modelPromise) return modelPromise;
     modelPromise = (async () => {
-      const script = document.createElement("script");
-      script.src = scriptUrl;
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Model download timed out")), 18000);
-        script.onload = () => { clearTimeout(timer); resolve(); };
-        script.onerror = () => { clearTimeout(timer); reject(new Error("Model script unavailable")); };
-        document.head.append(script);
-      }).finally(() => script.remove());
+      if (!window.faceapi) {
+        const script = document.createElement("script");
+        script.src = scriptUrl;
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("Model download timed out")), 18000);
+          script.onload = () => { clearTimeout(timer); resolve(); };
+          script.onerror = () => { clearTimeout(timer); reject(new Error("Model script unavailable")); };
+          document.head.append(script);
+        }).finally(() => script.remove());
+      }
       const api = window.faceapi;
       if (!api) throw new Error("Face model unavailable");
       let timeout;
@@ -35,63 +40,182 @@
     return modelPromise;
   }
 
-  async function getDescriptor(api, image, label, onCrop, documentTypeId) {
-    let faces = await api.detectAllFaces(image, new api.SsdMobilenetv1Options({
-      minConfidence: 0.5,
+  function sourceDimensions(source) {
+    return {
+      width: source.naturalWidth || source.videoWidth || source.width || 0,
+      height: source.naturalHeight || source.videoHeight || source.height || 0,
+    };
+  }
 
-    })).withFaceLandmarks(true).withFaceDescriptors();
-    if (onCrop && documentTypeId === "passport" && faces.length === 2) {
-      const area = face => face.detection.box.width * face.detection.box.height;
-      const [primary, secondary] = [...faces].sort((a, b) => area(b) - area(a));
-      if (area(primary) >= area(secondary) * 1.8 && primary.detection.score >= 0.65) {
-        faces = [primary];
+  function pickPrimaryDocumentFace(faces, width, documentTypeId) {
+    if (faces.length <= 1) return faces;
+    const type = (documentTypeId || "").toLowerCase();
+    const preferLeft = type.includes("aadhaar") || type.includes("pan") || type.includes("voter");
+    const preferRight = type.includes("passport") || type.includes("dl") || type.includes("driving");
+    const ranked = [...faces].sort((a, b) => {
+      const scoreFace = face => {
+        const area = face.detection.box.width * face.detection.box.height;
+        const cx = (face.detection.box.x + face.detection.box.width / 2) / (width || 1);
+        let weight = 1;
+        if (preferLeft) weight = cx <= 0.56 ? 1.45 : 0.7;
+        else if (preferRight) weight = cx >= 0.44 ? 1.45 : 0.7;
+        return area * weight * Math.max(0.5, face.detection.score);
+      };
+      return scoreFace(b) - scoreFace(a);
+    });
+    const [primary, secondary] = ranked;
+    const area = face => face.detection.box.width * face.detection.box.height;
+    if (area(primary) >= area(secondary) * 1.35 && primary.detection.score >= 0.45) {
+      return [primary];
+    }
+    return faces;
+  }
+
+  function cropPortrait(source, box) {
+    const { width: srcW, height: srcH } = sourceDimensions(source);
+    const margin = Math.max(box.width, box.height) * 0.28;
+    const left = Math.max(0, Math.floor(box.x - margin));
+    const top = Math.max(0, Math.floor(box.y - margin));
+    const right = Math.min(srcW, Math.ceil(box.x + box.width + margin));
+    const bottom = Math.min(srcH, Math.ceil(box.y + box.height + margin));
+    const crop = document.createElement("canvas");
+    crop.width = Math.max(1, right - left);
+    crop.height = Math.max(1, bottom - top);
+    crop.getContext("2d").drawImage(source, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
+    return crop.toDataURL("image/jpeg", 0.92);
+  }
+
+  async function detectDocumentDescriptor(api, image, documentTypeId, fallbackUrl, onCrop) {
+    const detectOn = async (source, minConfidence) => {
+      const { width, height } = sourceDimensions(source);
+      if (!width || !height) return { source, faces: [] };
+      const raw = await api.detectAllFaces(source, new api.SsdMobilenetv1Options({
+        minConfidence,
+      })).withFaceLandmarks(true).withFaceDescriptors();
+      return { source, faces: pickPrimaryDocumentFace(raw, width, documentTypeId) };
+    };
+
+    const { width: origW, height: origH } = sourceDimensions(image);
+    let pass = await detectOn(image, 0.42);
+    const firstBox = pass.faces[0]?.detection?.box;
+    const needsUpscale = (!pass.faces.length || (firstBox && Math.min(firstBox.width, firstBox.height) < 42))
+      && Math.max(origW, origH) > 0 && Math.max(origW, origH) < 1200;
+
+    if (needsUpscale) {
+      const scale = Math.min(2.5, 1100 / Math.max(origW, origH));
+      const upscaled = document.createElement("canvas");
+      upscaled.width = Math.round(origW * scale);
+      upscaled.height = Math.round(origH * scale);
+      upscaled.getContext("2d").drawImage(image, 0, 0, upscaled.width, upscaled.height);
+      const retry = await detectOn(upscaled, 0.35);
+      if (retry.faces.length) pass = retry;
+    }
+
+    if (!pass.faces.length && fallbackUrl && fallbackUrl !== image.src) {
+      try {
+        const portraitImg = await readPortrait(fallbackUrl);
+        const fbPass = await detectOn(portraitImg, 0.35);
+        if (fbPass.faces.length) pass = fbPass;
+      } catch {
+        // Ignore fallback decode errors and surface primary error below.
       }
     }
-    if (faces.length !== 1) {
-      throw new Error(label + (faces.length ? " must contain only one face." : " has no detectable face."));
+
+    if (pass.faces.length !== 1) {
+      throw new Error("The document" + (pass.faces.length ? " contains multiple equally prominent faces." : " has no detectable face."));
     }
-    const { detection, descriptor } = faces[0];
-    if (Math.min(detection.box.width, detection.box.height) < (onCrop ? 48 : 72) || detection.score < 0.65) {
-      throw new Error(label + " needs a larger, clearer face.");
+    const { detection, descriptor } = pass.faces[0];
+    if (Math.min(detection.box.width, detection.box.height) < 26 || detection.score < 0.42) {
+      throw new Error("The document needs a larger, clearer face.");
     }
     if (descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
       throw new Error("The face model could not read the facial features.");
     }
-    if (onCrop) {
-      const box = detection.box;
-      const margin = Math.max(box.width, box.height) * 0.25;
-      const left = Math.max(0, Math.floor(box.x - margin));
-      const top = Math.max(0, Math.floor(box.y - margin));
-      const right = Math.min(image.naturalWidth, Math.ceil(box.x + box.width + margin));
-      const bottom = Math.min(image.naturalHeight, Math.ceil(box.y + box.height + margin));
-      const crop = document.createElement("canvas");
-      crop.width = right - left;
-      crop.height = bottom - top;
-      crop.getContext("2d").drawImage(image, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-      onCrop(crop.toDataURL("image/jpeg", 0.9));
-    }
+    if (onCrop) onCrop(cropPortrait(pass.source, detection.box));
     return descriptor;
   }
 
-  // Conservative starting thresholds. Calibrate on representative, consented test pairs.
+  async function detectCameraDescriptor(api, canvas) {
+    let faces = await api.detectAllFaces(canvas, new api.SsdMobilenetv1Options({
+      minConfidence: 0.45,
+    })).withFaceLandmarks(true).withFaceDescriptors();
+    if (faces.length > 1) {
+      const area = face => face.detection.box.width * face.detection.box.height;
+      const sorted = [...faces].sort((a, b) => area(b) - area(a));
+      if (area(sorted[1]) <= area(sorted[0]) * 0.35) {
+        faces = [sorted[0]];
+      } else {
+        throw new Error("Keep only one face in the camera frame.");
+      }
+    }
+    if (faces.length !== 1) {
+      return { ok: false, reason: "No clear face detected in the camera frame." };
+    }
+    const { detection, descriptor } = faces[0];
+    const minFacePx = Math.max(40, Math.round(Math.min(canvas.width, canvas.height) * 0.10));
+    if (Math.min(detection.box.width, detection.box.height) < minFacePx || detection.score < 0.48) {
+      return { ok: false, reason: "Move closer and face the camera in even light." };
+    }
+    if (descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
+      return { ok: false, reason: "The face model could not read the camera facial features." };
+    }
+    return { ok: true, descriptor };
+  }
+
+  // Calibrated for face-api.js ResNet-34 Euclidean distances (0.60 standard cutoff).
   function verdictForDistances(distances) {
-    if (distances.length !== 3 || !distances.every(Number.isFinite)) return "Unable to verify";
-    if (distances.every(distance => distance <= 0.5)) return "Match";
-    if (distances.every(distance => distance >= 0.6)) return "Mismatch";
+    if (distances.length < 2 || !distances.every(Number.isFinite)) return "Unable to verify";
+    const sorted = [...distances].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const max = sorted[sorted.length - 1];
+    const matchVotes = distances.filter(distance => distance <= 0.59).length;
+    const mismatchVotes = distances.filter(distance => distance >= 0.60).length;
+    const needed = Math.ceil(distances.length * 0.66);
+    if (median <= 0.57 && matchVotes >= needed && max < 0.68) return "Match";
+    if (median >= 0.62 && mismatchVotes >= needed) return "Mismatch";
     return "Unable to verify";
   }
 
   function snapshotCamera(video, canvas) {
-    const scale = Math.min(1, 480 / Math.max(video.videoWidth, video.videoHeight));
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
+    const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
     return canvas;
   }
+
   function readPortrait(source) {
     const image = new Image();
     image.src = source;
     return image.decode().then(() => image);
+  }
+
+  async function waitForVideoReady(videoEl) {
+    if (!videoEl) return false;
+    if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) return true;
+    return new Promise(resolve => {
+      const deadline = setTimeout(() => {
+        cleanup();
+        resolve(videoEl.readyState >= 2 && videoEl.videoWidth > 0);
+      }, 2500);
+      const onReady = () => {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+          cleanup();
+          resolve(true);
+        }
+      };
+      const cleanup = () => {
+        clearTimeout(deadline);
+        videoEl.removeEventListener("loadeddata", onReady);
+        videoEl.removeEventListener("canplay", onReady);
+        videoEl.removeEventListener("playing", onReady);
+        videoEl.removeEventListener("loadedmetadata", onReady);
+      };
+      videoEl.addEventListener("loadeddata", onReady);
+      videoEl.addEventListener("canplay", onReady);
+      videoEl.addEventListener("playing", onReady);
+      videoEl.addEventListener("loadedmetadata", onReady);
+    });
   }
 
   window.createGaraaIdentityCheck = ({ h, useState, useRef, useEffect }) => {
@@ -130,44 +254,57 @@
         reference.current = null;
         if (!documentImage || blocked) return;
         setReferenceStatus("Finding the face in your document…");
+        const fallbackPortrait = identityDocument?.previewUrl && identityDocument.previewUrl !== documentImage
+          ? identityDocument.previewUrl
+          : undefined;
         const pending = (async () => {
           const [api, image] = await Promise.all([loadModel(), readPortrait(documentImage)]);
           if (!current) return;
-          return getDescriptor(api, image, "The document", crop => {
+          return detectDocumentDescriptor(api, image, documentTypeId, fallbackPortrait, crop => {
             if (current) {
               setPortrait(crop);
               setReferenceStatus("Portrait extracted from your document.");
             }
-          }, documentTypeId);
+          });
         })();
         reference.current = pending;
         pending.catch(error => {
           if (current) setReferenceStatus(error.message || "Could not read the document portrait.");
         });
         return () => { current = false; };
-      }, [documentImage, blocked, documentTypeId]);
+      }, [documentImage, blocked, documentTypeId, identityDocument?.previewUrl]);
 
       async function startCamera() {
         const request = ++generation.current;
         setCamera("starting");
         setResult(null);
         try {
-          const media = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "user", width: { ideal: 720 } }, audio: false,
-          });
+          if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error("Camera access is not supported in this browser.");
+          }
+          let media;
+          try {
+            media = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "user", width: { ideal: 720 } }, audio: false,
+            });
+          } catch {
+            media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
           if (request !== generation.current) {
             media.getTracks().forEach(track => track.stop());
             return;
           }
           stream.current = media;
+          if (!video.current) throw new Error("Camera preview unavailable.");
           video.current.srcObject = media;
           await video.current.play();
+          await waitForVideoReady(video.current);
           if (request === generation.current) setCamera("ready");
-        } catch {
+        } catch (err) {
           if (request !== generation.current) return;
           releaseCamera();
           setCamera("off");
-          setResult({ verdict: "Unable to verify", detail: "Allow camera access and try again." });
+          setResult({ verdict: "Unable to verify", detail: err?.message && /not supported/i.test(err.message) ? err.message : "Allow camera access and try again." });
         }
       }
 
@@ -184,29 +321,43 @@
         setChecking(true);
         setResult(null);
         try {
-          if (blocked || !documentImage) throw Error(hint);
-          if (!cameraReady) throw Error("Start the camera and wait for a clear preview.");
+          if (blocked) throw Error("Use a document without a tampering flag.");
+          if (!documentImage) throw Error("Scan a document with a clear face in Verify Document first.");
+          if (camera !== "ready") throw Error("Start the camera and wait for a clear preview.");
           const [api, descriptor] = await Promise.all([loadModel(), reference.current]);
           if (request !== generation.current) return;
-          if (!descriptor) throw Error("The document portrait is unavailable.");
+          if (!descriptor) throw Error(referenceStatus || "The document portrait is unavailable.");
           const distances = [];
+          let lastMiss = "No clear face detected in the camera frame.";
           const frame = document.createElement("canvas");
-          for (let index = 0; index < 3; index++) {
+          for (let attempt = 0; attempt < 6 && distances.length < 3; attempt++) {
             if (request !== generation.current) return;
             const liveVideo = video.current;
-            if (!stream.current?.active || !liveVideo || liveVideo.readyState < 2 || liveVideo.paused) {
+            if (!stream.current?.active || !liveVideo || liveVideo.readyState < 2 || liveVideo.videoWidth < 16 || liveVideo.paused) {
               throw new Error("Start the camera and wait for a clear preview.");
             }
-            const face = await getDescriptor(api, snapshotCamera(liveVideo, frame), "The camera frame");
-            distances.push(api.euclideanDistance(descriptor, face));
-            if (index < 2 && distances.some(distance => distance <= 0.5) && distances.some(distance => distance >= 0.6)) break;
-            if (index < 2) await new Promise(resolve => requestAnimationFrame(resolve));
+            const sample = await detectCameraDescriptor(api, snapshotCamera(liveVideo, frame));
+            if (sample.ok) {
+              distances.push(api.euclideanDistance(descriptor, sample.descriptor));
+            } else {
+              lastMiss = sample.reason || lastMiss;
+            }
+            if (distances.length < 3 && attempt < 5) {
+              await new Promise(resolve => setTimeout(resolve, 110));
+            }
           }
           if (request !== generation.current) return;
+          if (distances.length < 2) throw new Error(lastMiss);
           const verdict = verdictForDistances(distances);
-          setResult({ verdict, detail: verdict === "Unable to verify"
-            ? "The comparison was inconclusive. Face the camera in even light and try again."
-            : "Result based on comparison with the ID portrait across three camera frames." });
+          const sorted = [...distances].sort((a, b) => a - b);
+          const median = sorted[Math.floor(sorted.length / 2)];
+          const similarity = Math.max(0, Math.min(99, Math.round((1 - median / 1.15) * 100)));
+          setResult({
+            verdict,
+            detail: verdict === "Unable to verify"
+              ? `The comparison was inconclusive (${similarity}% similarity). Face the camera in even light and try again.`
+              : `Result based on comparison with the ID portrait across ${distances.length} camera frames (${similarity}% similarity).`
+          });
         } catch (error) {
           if (request === generation.current) {
             setResult({ verdict: "Unable to verify", detail: error.message || "The comparison failed. Try again." });
@@ -231,14 +382,14 @@
               onClick: cameraReady ? stopCamera : startCamera },
               cameraReady ? "Stop camera" : camera === "starting" ? "Starting camera…" : "Start camera"),
             h("button", { type: "button", className: button + " accent-grad text-white",
-              disabled: checking, onClick: compare },
-              checking ? "Comparing faces…" : "Compare faces")),
+              disabled: checking || camera === "starting", onClick: compare },
+              checking ? "Comparing faces…" : camera === "starting" ? "Waiting for camera…" : "Compare faces")),
           h("div", { "aria-live": "polite", "aria-busy": checking },
             result ? h("div", { className: "mt-3" },
               h("p", { className: "text-2xl font-bold", style: { color: tone } }, result.verdict),
               h("p", { className: "mt-1 text-sm" }, result.detail))
               : h("p", { className: "mt-2 text-sm text-slate-600" }, checking
-                ? "Keep your face centered while the model reads three camera frames."
+                ? "Keep your face centered while the model compares camera frames."
                 : hint || "Keep one face in frame and tap Compare faces."))),
         h("div", { className: "grid gap-4 md:grid-cols-2" },
           h("div", { className: panel },
