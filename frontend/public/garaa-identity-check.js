@@ -450,12 +450,18 @@
           if (frontalDistances.length < 2) throw new Error(lastMiss);
           if (!challengePassed) {
             setChallenge({ ...task, status: "failed", hint: `Did not complete "${task.label}".` });
-            setResult({
+            const failResult = {
               verdict: "Mismatch",
               livenessLabel: `Failed (${task.label})`,
               livenessOk: false,
               detail: `Liveness check failed: "${task.prompt}" was not completed. Static photos and pre-recorded AI videos cannot pass random live prompts.`,
-            });
+            };
+            window.__crivexLastFaceCheck = {
+              ...failResult,
+              documentName: identityDocument?.fileName || documentTypeId || "Uploaded ID",
+              checkedAt: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
+            };
+            setResult(failResult);
             return;
           }
           const verdict = verdictForDistances(frontalDistances);
@@ -468,7 +474,7 @@
             : verdict === "Mismatch"
               ? `Face does not match the ID portrait (${similarity}% similarity, distance ${medianStr} > 0.57 threshold).`
               : `Inconclusive (${similarity}% similarity, distance ${medianStr}). Center face in even light and retry.`;
-          setResult({
+          const finalResult = {
             verdict,
             similarity,
             medianDistance: medianStr,
@@ -477,7 +483,13 @@
             livenessLabel: `Passed (${task.label})`,
             livenessOk: true,
             detail,
-          });
+          };
+          window.__crivexLastFaceCheck = {
+            ...finalResult,
+            documentName: identityDocument?.fileName || documentTypeId || "Uploaded ID",
+            checkedAt: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
+          };
+          setResult(finalResult);
         } catch (error) {
           if (request === generation.current) {
             setChallenge(null);
@@ -542,7 +554,26 @@
                   result.medianDistance && h("span", null, h("span", { style: { fontWeight: 600 } }, "Distance: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, `${result.medianDistance} (≤ 0.57)`)),
                   result.distances && h("span", null, h("span", { style: { fontWeight: 600 } }, "Frames: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, result.distances.join(", "))),
                   result.livenessLabel && h("span", null, h("span", { style: { fontWeight: 600 } }, "Liveness: "), h("strong", { style: { fontWeight: 800, color: result.livenessOk ? "#047857" : "#be123c" } }, result.livenessLabel)),
-                  h("span", null, h("span", { style: { fontWeight: 600 } }, "Document: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, identityDocument?.fileName || documentTypeId || "Uploaded ID"))));
+                  h("span", null, h("span", { style: { fontWeight: 600 } }, "Document: "), h("strong", { style: { fontWeight: 800, color: "#0f172a" } }, identityDocument?.fileName || documentTypeId || "Uploaded ID"))),
+                window.GaraaOfficialReport && h("div", { style: { marginTop: "0.9rem" } },
+                  h("button", {
+                    type: "button",
+                    style: {
+                      background: "#0f172a", color: "#ffffff", borderRadius: "0.75rem",
+                      padding: "0.55rem 0.95rem", fontSize: "0.8rem", fontWeight: 700,
+                      border: "none", cursor: "pointer"
+                    },
+                    onClick: () => window.GaraaOfficialReport.downloadVerificationPdf({
+                      faceOnly: true,
+                      status: isMatch ? "VERIFIED" : isMismatch ? "FAILED" : "NEEDS_REVIEW",
+                      detected: "Biometric Face & Liveness Verification",
+                      sourceName: identityDocument?.fileName || documentTypeId || "Uploaded ID",
+                      confidence: typeof result.similarity === "number" ? result.similarity : null,
+                      summary: result.detail,
+                      why: [result.detail],
+                      faceComparison: window.__crivexLastFaceCheck || result,
+                    }),
+                  }, "Download Official Report (PDF)")));
             })()
               : !checking && h("p", { className: "mt-2 text-sm text-slate-600" },
                 hint || "Keep one face in frame and tap Compare faces (you will complete a random live check)."))),
