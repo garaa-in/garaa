@@ -110,6 +110,7 @@
         holderMismatch: Boolean(issuerHolder && holderNames.length && normalize(holderNames[0]) !== normalize(issuerHolder))
       } : null,
       checks: report.checks,
+      rawText: page.text || '',
       qrSummary: report.qrCodes.map(code => ({
         page: code.page,
         content: code.content,
