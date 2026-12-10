@@ -232,7 +232,7 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
             generation_config: {
               temperature: 0.25,
               thinking_level: thinkingLevel,
-              max_output_tokens: 768
+              max_output_tokens: 300
             }
           }),
           signal: controller.signal
@@ -512,6 +512,14 @@ export class CriviService {
         en: 'Opening the Verification Reports page.',
         hi: 'वेरिफिकेशन रिपोर्ट्स पेज खोल रही हूँ।',
         mr: 'पडताळणी अहवाल पृष्ठ उघडत आहे.'
+      },
+      {
+        rx: /(?:open|show|go\s+to|launch|start)?\s*(?:garaa\s*)?(?:cyber\s*)?shield\b|गारा\s*शील्ड|शील्ड/i,
+        view: 'shield',
+        intent: 'nav_shield',
+        en: 'Opening Garaa Shield.',
+        hi: 'गारा शील्ड खोल रही हूँ।',
+        mr: 'गारा शील्ड उघडत आहे.'
       },
       {
         rx: /(?:cyber\s*intelligence|watchlist|साइबर\s*इंटेलिजेंस)/i,

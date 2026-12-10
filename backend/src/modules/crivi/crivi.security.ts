@@ -11,7 +11,8 @@ export const ALLOWED_VIEWS = [
   'history',
   'reports',
   'settings',
-  'cybercrime'
+  'cybercrime',
+  'shield'
 ] as const;
 
 export const ALLOWED_CLIENT_ACTIONS = [
