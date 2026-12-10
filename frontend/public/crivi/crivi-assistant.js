@@ -235,18 +235,19 @@
         return;
       }
       try {
+        // Request & immediately release raw MediaStream after permission check so SpeechRecognition owns the mic cleanly without Windows hardware locks
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
-        this.micStream = stream;
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+        this.micStream = null;
         this.voiceEnabled = true;
         this.continuousWake = true;
-        if (this.visualizer) this.visualizer.attachStream(stream);
 
         if (autoListenCommand) {
           this.captureSpokenCommand();
         } else {
-          const msg = 'Voice active. Say "Hey Crivi" anytime or tap the mic.';
+          const msg = 'Hands-free voice active. Say "Hey Nova", "Hey Buddy", or "Hey Crivi" anytime.';
           this.reply = msg;
           this.pushMessage("assistant", msg);
           this.startWakeWordListening();
@@ -266,6 +267,8 @@
     startWakeWordListening() {
       if (!this.voiceEnabled || !this.continuousWake || document.hidden) return;
       if (!this.stt.isSupported()) return;
+      // Ensure no getUserMedia track competes with Web Speech API in background wake mode
+      this.releaseVisualizerMicLock();
       this.stt.startWakeLoop({
         langCode: sttLocaleFor(this.language),
         isEchoLocked: () => this.tts.isEchoLocked(),
@@ -279,6 +282,11 @@
             this.setState("error");
           } else if (code === "AUDIO_CAPTURE") {
             this.releaseVisualizerMicLock();
+            setTimeout(() => {
+              if (this.voiceEnabled && this.continuousWake && !document.hidden) {
+                this.startWakeWordListening();
+              }
+            }, 500);
           }
         }
       });
@@ -508,7 +516,7 @@
                 : this.state === "sleeping"
                   ? "Asleep"
                   : this.voiceEnabled
-                    ? "Listening for Hey Crivi"
+                    ? 'Say "Hey Nova" or "Hey Crivi"'
                     : "Assistant";
 
       const dotClass = ["listening", "processing", "speaking", "error"].includes(this.state) ? this.state : "";

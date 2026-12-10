@@ -9,14 +9,16 @@
 (() => {
   if (typeof window === "undefined") return;
 
-  const WAKE_REGEX = /^(?:(?:hey|hi|ok|hello|a)\s+)?(?:crivi|crivee|crivey|crivy|krivi|kreevi|creevey|civi|sivi)[\s,.:!?-]*(.*)$/i;
-  const WAKE_DRIFT_REGEX = /^(?:hey|hi|ok|hello|a)\s+(?:creepy|stevie|steevy|tv|chibi)[\s,.:!?-]*(.*)$/i;
-  const WAKE_DEVANAGARI_REGEX = /^(?:(?:हे|हाय|सुनो|अरे)\s*)?(?:क्रिवी|क्रिव्ही|क्रिमी|krivi|crivi)[\s,.:!?-]*(.*)$/i;
+  const WAKE_WORD_PREFIX = "(?:hey|hi|ok|okay|hello|a|listen|yo|सुनो|अरे|हे|हाय)";
+  const WAKE_NAME = "(?:crivi|crivee|crivey|crivy|krivi|kreevi|creevey|civi|sivi|nova|noah|buddy|kriti|kirti|creepy|stevie|steevy|tv|chibi|gravy)";
+  const WAKE_CORE_REGEX = new RegExp(`(?:^|\\s)${WAKE_WORD_PREFIX}\\s+${WAKE_NAME}[\\s,.:!?-]*(.*)$`, "i");
+  const BARE_CRIVI_REGEX = /(?:^|\s)(?:crivi|crivee|krivi|kreevi|civi|क्रिवी|क्रिव्ही)\b[\s,.:!?-]*(.*)$/i;
+  const WAKE_DEVANAGARI_REGEX = /(?:^|\s)(?:(?:हे|हाय|सुनो|अरे|ओके)\s*)?(?:क्रिवी|क्रिव्ही|नोवा|बडी|क्रिमी)[\s,.:!?-]*(.*)$/i;
 
   function parseWakePhrase(transcript) {
     const clean = String(transcript || "").trim();
     if (!clean) return { matched: false, command: "" };
-    const m = clean.match(WAKE_REGEX) || clean.match(WAKE_DRIFT_REGEX) || clean.match(WAKE_DEVANAGARI_REGEX);
+    const m = clean.match(WAKE_CORE_REGEX) || clean.match(WAKE_DEVANAGARI_REGEX) || clean.match(BARE_CRIVI_REGEX);
     if (!m) return { matched: false, command: "" };
     return { matched: true, command: (m[1] || "").trim() };
   }
@@ -446,7 +448,7 @@
       }
     }
 
-    startWakeLoop({ langCode, isEchoLocked, onWake, onError }) {
+    startWakeLoop({ langCode, isEchoLocked, onStart, onWake, onError }) {
       this.stop();
       if (!this.Recognition) {
         onError && onError("SPEECH_UNAVAILABLE");
@@ -463,40 +465,47 @@
         rec.lang = langCode || "en-IN";
         rec.continuous = true;
         rec.interimResults = true;
-        rec.maxAlternatives = 2;
+        rec.maxAlternatives = 3;
 
         let latestWake = null;
+
+        rec.onstart = () => {
+          if (this._opId === op && onStart) onStart();
+        };
 
         rec.onresult = (event) => {
           if (this._opId !== op) return;
           if (isEchoLocked && isEchoLocked()) return;
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const res = event.results[i];
-            const transcript = res[0]?.transcript || "";
-            const parsed = parseWakePhrase(transcript);
-            if (!parsed.matched) continue;
+            for (let altIdx = 0; altIdx < res.length; altIdx++) {
+              const transcript = res[altIdx]?.transcript || "";
+              const parsed = parseWakePhrase(transcript);
+              if (!parsed.matched) continue;
 
-            if (res.isFinal) {
-              if (this.wakeFlushTimer) {
-                clearTimeout(this.wakeFlushTimer);
-                this.wakeFlushTimer = null;
+              if (res.isFinal) {
+                if (this.wakeFlushTimer) {
+                  clearTimeout(this.wakeFlushTimer);
+                  this.wakeFlushTimer = null;
+                }
+                this.stop();
+                onWake(parsed.command, transcript);
+                return;
               }
-              this.stop();
-              onWake(parsed.command, transcript);
+
+              // Hold brief 750ms grace window so user finishes full inline command
+              latestWake = { command: parsed.command, transcript };
+              if (this.wakeFlushTimer) clearTimeout(this.wakeFlushTimer);
+              this.wakeFlushTimer = setTimeout(() => {
+                if (this._opId === op && latestWake) {
+                  const payload = latestWake;
+                  latestWake = null;
+                  this.stop();
+                  onWake(payload.command, payload.transcript);
+                }
+              }, 750);
               return;
             }
-
-            // Hold brief 750ms grace window so user finishes full inline command after "Hey Crivi"
-            latestWake = { command: parsed.command, transcript };
-            if (this.wakeFlushTimer) clearTimeout(this.wakeFlushTimer);
-            this.wakeFlushTimer = setTimeout(() => {
-              if (this._opId === op && latestWake) {
-                const payload = latestWake;
-                latestWake = null;
-                this.stop();
-                onWake(payload.command, payload.transcript);
-              }
-            }, 750);
           }
         };
 
@@ -514,19 +523,21 @@
 
         rec.onend = () => {
           if (this.active && this._opId === op && !document.hidden) {
-            this.restartTimer = setTimeout(() => launch(), 550);
+            this.restartTimer = setTimeout(() => launch(), 400);
           }
         };
 
         try {
           rec.start();
         } catch {
-          if (this._opId === op) this.active = false;
+          if (this.active && this._opId === op) {
+            this.restartTimer = setTimeout(() => launch(), 650);
+          }
         }
       };
 
-      // Allow any prior SpeechRecognition session 140ms to release the mic hardware cleanly
-      this.startTimer = setTimeout(() => launch(), 140);
+      // Allow any prior SpeechRecognition session 160ms to release mic hardware cleanly
+      this.startTimer = setTimeout(() => launch(), 160);
     }
 
     captureCommand({ langCode, isEchoLocked, onInterim, onFinal, onError, onMicContention }) {
