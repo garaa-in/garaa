@@ -19,7 +19,8 @@ const ALLOWED_VIEWS = [
   'history',
   'reports',
   'settings',
-  'cybercrime'
+  'cybercrime',
+  'shield'
 ];
 
 const PAGE_KB = {
@@ -187,6 +188,7 @@ function matchLocalNavigation(utterance, lang, confirmed) {
     [/(?:identity\s*check|face\s*match|compare\s*face|आइडेंटिटी\s*चेक|चेहरा\s*मिलान|ओळख\s*तपासा)/i, 'identity', 'Opening Identity Check.', 'आइडेंटिटी चेक खोल रही हूँ।', 'ओळख पडताळणी उघडत आहे.'],
     [/(?:verification\s+history|show\s+(?:my\s+)?history|past\s+scans|हिस्ट्री|इतिहास)/i, 'history', 'Opening Verification History.', 'वेरिफिकेशन हिस्ट्री खोल रही हूँ।', 'पडताळणी इतिहास उघडत आहे.'],
     [/(?:open|show)\s+(?:my\s+)?(?:verification\s+)?reports?|रिपोर्ट्स|अहवाल\s*दाखवा/i, 'reports', 'Opening Reports.', 'रिपोर्ट्स पेज खोल रही हूँ।', 'अहवाल पृष्ठ उघडत आहे.'],
+    [/(?:open|show|go\s+to|launch|start)?\s*(?:garaa\s*)?(?:cyber\s*)?shield\b|गारा\s*शील्ड|शील्ड/i, 'shield', 'Opening Garaa Shield.', 'गारा शील्ड खोल रही हूँ।', 'गारा शील्ड उघडत आहे.'],
     [/(?:cyber\s*intelligence|watchlist|साइबर\s*इंटेलिजेंस)/i, 'cyberintel', 'Opening Cyber Intelligence.', 'साइबर इंटेलिजेंस पेज खोल रही हूँ।', 'सायबर इंटेलिजन्स पृष्ठ उघडत आहे.'],
     [/(?:integrations?|digilocker|एकीकरण|इंटीग्रेशन)/i, 'digilocker', 'Opening Integrations.', 'इंटीग्रेशन पेज खोल रही हूँ।', 'इंटिग्रेशन पृष्ठ उघडत आहे.']
   ];
@@ -332,7 +334,7 @@ async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
           system_instruction: sys,
           input: `Context: ${JSON.stringify({ pageId: pageCtx.pageId, activeResultSummary: pageCtx.activeResultSummary || null })}\nQuestion: ${utterance}`,
           store: false,
-          generation_config: { temperature: 0.25, thinking_level: thinkingLevel, max_output_tokens: 768 }
+          generation_config: { temperature: 0.25, thinking_level: thinkingLevel, max_output_tokens: 300 }
         }),
         signal: AbortSignal.timeout(8000)
       });

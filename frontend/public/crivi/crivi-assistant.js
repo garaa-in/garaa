@@ -20,7 +20,10 @@
     stop: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
     send: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>',
     close: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
-    moon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
+    moon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    power: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" x2="12" y1="2" y2="12"/></svg>',
+    volOn: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    volOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>'
   };
 
   function sttLocaleFor(langChoice) {
@@ -114,10 +117,14 @@
       this.voiceEnabled = false;
       this.continuousWake = false;
       let savedListenMode = "always";
+      let isOff = false;
       try {
         if (localStorage.getItem("crivi-listen-mode") === "wake") savedListenMode = "wake";
+        isOff = localStorage.getItem("crivi-powered-off") === "1";
       } catch {}
       this.alwaysListen = savedListenMode === "always";
+      this.poweredOff = isOff;
+      if (isOff) this.state = "sleeping";
       this.resumeTimer = null;
       this.language = "auto";
       this.transcript = "";
@@ -282,7 +289,36 @@
       }
     }
 
+    turnCompletelyOff() {
+      if (this.resumeTimer) {
+        clearTimeout(this.resumeTimer);
+        this.resumeTimer = null;
+      }
+      this.tts.stop();
+      this.stopMicResources(true);
+      this.voiceEnabled = false;
+      this.continuousWake = false;
+      this.poweredOff = true;
+      this.panelOpen = false;
+      this.transcript = "";
+      this.pendingConfirmation = null;
+      try {
+        localStorage.setItem("crivi-powered-off", "1");
+        localStorage.removeItem("crivi-handsfree");
+      } catch {}
+      this.setState("sleeping");
+    }
+
+    turnBackOn() {
+      this.poweredOff = false;
+      try { localStorage.removeItem("crivi-powered-off"); } catch {}
+      this.panelOpen = true;
+      this.setState("idle");
+    }
+
     async enableVoiceAssistant(autoListenCommand = true) {
+      this.poweredOff = false;
+      try { localStorage.removeItem("crivi-powered-off"); } catch {}
       const silentResume = autoListenCommand === "resume";
       if (!silentResume) this.panelOpen = true;
       this.errorMessage = "";
@@ -533,12 +569,36 @@
 
     matchClientFastNavigation(utterance, lang) {
       const q = String(utterance || "").toLowerCase();
-      if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|sleep\s+crivi|stop\s+listening|क्रिवी\s*बंद|बंद\s*कर[ोा]?|थांब|झोप)/i.test(q)) {
+      if (/(?:turn\s+off|power\s+off|switch\s+off|disable)\s*(?:crivi|assistant|voice)?|(?:crivi|क्रिवी)\s*(?:पूरी\s*तरह\s*)?बंद\s*कर[ोा]/i.test(q)) {
+        return {
+          reply: "",
+          action: { type: "POWER_OFF" },
+          language: lang,
+          silent: true
+        };
+      }
+      if (/^(?:stop(?:\s+speaking|\s+talking)?|quiet|shut\s*up|be\s+quiet|चुप|रुको|बोलू\s*नको)$/i.test(q)) {
+        return {
+          reply: pickLocalMsg(lang, "Stopped.", "रोक दिया।", "थांबवले."),
+          action: { type: "STOP_SPEAKING" },
+          language: lang,
+          silent: true
+        };
+      }
+      if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|sleep\s+crivi|stop\s+listening|थांब|झोप)/i.test(q)) {
         return {
           reply: pickLocalMsg(lang, 'Going to sleep now.', 'मैं अभी स्लीप मोड में जा रही हूँ।', 'मी आता स्लीप मोडमध्ये जात आहे.'),
           action: { type: "SLEEP" },
           language: lang
         };
+      }
+      if (/(?:unmute|voice\s+on|sound\s+on)/i.test(q)) {
+        this.tts.setMuted(false);
+        return { reply: pickLocalMsg(lang, "Voice sound unmuted.", "आवाज़ चालू की गई।", "आवाज सुरू केला."), action: { type: "NONE" }, language: lang };
+      }
+      if (/(?:mute\s*(?:voice|crivi|sound)?|sound\s+off)/i.test(q)) {
+        this.tts.setMuted(true);
+        return { reply: pickLocalMsg(lang, "Voice muted.", "आवाज़ म्यूट की गई।", "आवाज म्यूट केला."), action: { type: "NONE" }, language: lang, silent: true };
       }
       if (/^(?:wake\s+word\s+(?:mode|only)|stop\s+always\s+listening|use\s+wake\s+word)\b/i.test(q)) {
         this.alwaysListen = false;
@@ -559,6 +619,7 @@
         };
       }
       const fastNav = [
+        [/(?:open|show|go\s+to|launch|start)?\s*(?:garaa\s*)?(?:cyber\s*)?shield\b|गारा\s*शील्ड|शील्ड/i, "shield", "Opening Garaa Shield.", "गारा शील्ड खोल रही हूँ।", "गारा शील्ड उघडत आहे."],
         [/(?:open|show|go\s+to)\s+(?:my\s+)?dashboard|डैशबोर्ड|डॅशबोर्ड/i, "dashboard", "Opening Dashboard.", "डैशबोर्ड खोल रही हूँ।", "डॅशबोर्ड उघडत आहे."],
         [/(?:verify\s+(?:a\s+)?document|open\s+verify|start\s+verification|scan\s+document|डॉक्यूमेंट\s*वेरिफाई|दस्तावेज़\s*जांच|दस्तऐवज\s*तपासा)/i, "verify", "Opening Verify Document.", "दस्तावेज़ सत्यापन पेज खोल रही हूँ।", "दस्तऐवज पडताळणी पृष्ठ उघडत आहे."],
         [/(?:smart\s*scan|auto\s*scan|स्मार्ट\s*स्कैन|स्मार्ट\s*स्कॅन)/i, "smartscan", "Opening Smart Scan.", "स्मार्ट स्कैन खोल रही हूँ।", "स्मार्ट स्कॅन उघडत आहे."],
@@ -619,13 +680,33 @@
       const quickLang = detectLangQuick(clean, this.language);
       const clientFast = !confirmedSensitive ? this.matchClientFastNavigation(clean, quickLang) : null;
       if (clientFast) {
+        if (clientFast.action.type === "POWER_OFF") {
+          this.turnCompletelyOff();
+          return;
+        }
+        if (clientFast.action.type === "STOP_SPEAKING") {
+          this.tts.stop();
+          this.reply = clientFast.reply;
+          this.pushMessage("assistant", this.reply);
+          this.setState("idle");
+          if (this.voiceEnabled && this.alwaysListen) this.resumeListeningAfterTurn(500);
+          return;
+        }
         this.reply = clientFast.reply;
         this.pushMessage("assistant", this.reply);
         if (clientFast.action.type !== "SLEEP") {
           this.executeAllowlistedAction(clientFast.action);
         }
         const willSleep = clientFast.action.type === "SLEEP";
-        this.setState("speaking");
+        if (clientFast.silent || this.tts.muted || this.tts.volume <= 0.01) {
+          if (willSleep) this.goToSleep(true);
+          else {
+            this.setState("idle");
+            this.resumeListeningAfterTurn(360);
+          }
+          return;
+        }
+        // Start speech and UI update in the exact same frame so voice & writing begin together
         this.tts.speak(this.reply, clientFast.language, {
           onEnd: () => {
             if (willSleep) {
@@ -636,6 +717,7 @@
             }
           }
         });
+        this.setState("speaking");
         return;
       }
 
@@ -677,7 +759,15 @@
       }
 
       const willSleep = payload.action && payload.action.type === "SLEEP";
-      this.setState("speaking");
+      if (this.tts.muted || this.tts.volume <= 0.01) {
+        if (willSleep) this.goToSleep(true);
+        else {
+          this.setState("idle");
+          this.resumeListeningAfterTurn(360);
+        }
+        return;
+      }
+      // Trigger speaking immediately alongside rendering the reply text
       this.tts.speak(this.reply, payload.language || detectLangQuick(clean, this.language), {
         onEnd: () => {
           if (willSleep) {
@@ -688,6 +778,7 @@
           }
         }
       });
+      this.setState("speaking");
     }
 
     async resolveConfirmation(approved) {
@@ -738,6 +829,20 @@
     render() {
       if (!this.rootEl) return;
       const root = this.rootEl;
+
+      if (this.poweredOff) {
+        root.innerHTML = `
+          <div class="crivi-launcher-wrap">
+            <button type="button" class="crivi-off-pill" data-crivi-power-on title="Turn On Crivi AI">
+              ${ICONS.power}
+              <span>Crivi Off</span>
+            </button>
+          </div>
+        `;
+        if (this.edgeEl) this.edgeEl.className = "crivi-state-sleeping";
+        root.querySelector("[data-crivi-power-on]")?.addEventListener("click", () => this.turnBackOn());
+        return;
+      }
 
       const prevInput = root.querySelector(".crivi-text-input");
       const activeVal = prevInput ? prevInput.value : this.draftText;
@@ -841,13 +946,20 @@
                   data-crivi-mode-toggle
                   title="${this.alwaysListen ? "Always listening for commands after every reply (click for Wake Word only)" : "Waiting for Hey Crivi (click for Always Listening)"}"
                 >${this.alwaysListen ? "Always On" : "Wake Word"}</button>
+                <button
+                  type="button"
+                  class="crivi-ghost-btn ${this.tts.muted ? "is-muted" : ""}"
+                  data-crivi-mute
+                  title="${this.tts.muted ? "Unmute Crivi voice" : "Mute Crivi voice"}"
+                  aria-label="${this.tts.muted ? "Unmute Crivi voice" : "Mute Crivi voice"}"
+                >${this.tts.muted || this.tts.volume <= 0.01 ? ICONS.volOff : ICONS.volOn}</button>
                 <select class="crivi-ghost-select" aria-label="Voice language" data-crivi-lang>
                   <option value="auto" ${this.language === "auto" ? "selected" : ""}>Auto</option>
                   <option value="en" ${this.language === "en" ? "selected" : ""}>EN</option>
                   <option value="hi" ${this.language === "hi" ? "selected" : ""}>HI</option>
                   <option value="mr" ${this.language === "mr" ? "selected" : ""}>MR</option>
                 </select>
-                <button type="button" class="crivi-ghost-btn" data-crivi-sleep title="Sleep assistant" aria-label="Sleep assistant">${ICONS.moon}</button>
+                <button type="button" class="crivi-ghost-btn crivi-power-btn" data-crivi-power-off title="Turn Off Crivi Completely" aria-label="Turn Off Crivi Completely">${ICONS.power}</button>
                 <button type="button" class="crivi-ghost-btn" data-crivi-minimize title="Minimize" aria-label="Minimize">${ICONS.close}</button>
               </div>
             </header>
@@ -874,30 +986,27 @@
             </div>
 
             <footer class="crivi-footer">
-              ${
-                !this.voiceEnabled
-                  ? `<div class="crivi-voice-hint">
-                      <span>Voice is off</span>
-                      <button type="button" class="crivi-voice-link" data-crivi-enable-mic>Enable Always-Listen</button>
-                    </div>`
-                  : this.alwaysListen
-                    ? `<div class="crivi-voice-hint">
-                        <span>Always listening — speak any command</span>
-                        <button type="button" class="crivi-voice-link" data-crivi-mode-toggle>Wake Only</button>
-                      </div>`
-                    : `<div class="crivi-voice-hint">
-                        <span>Wake word active ("Hey Crivi")</span>
-                        <button type="button" class="crivi-voice-link" data-crivi-mode-toggle>Always Listen</button>
-                      </div>`
-              }
+              <div class="crivi-voice-hint">
+                ${
+                  !this.voiceEnabled
+                    ? `<button type="button" class="crivi-voice-link" data-crivi-enable-mic>Enable Always-Listen</button>`
+                    : this.alwaysListen
+                      ? `<span>Always listening</span><button type="button" class="crivi-voice-link" data-crivi-mode-toggle>Wake Only</button>`
+                      : `<span>Wake ("Hey Crivi")</span><button type="button" class="crivi-voice-link" data-crivi-mode-toggle>Always On</button>`
+                }
+                <label class="crivi-vol-wrap" title="Voice volume">
+                  <span class="crivi-vol-label">Vol</span>
+                  <input type="range" class="crivi-vol-range" min="0" max="100" value="${this.tts.muted ? 0 : Math.round((this.tts.volume ?? 0.52) * 100)}" data-crivi-vol />
+                </label>
+              </div>
               <form class="crivi-composer" data-crivi-form>
                 <input class="crivi-text-input" type="text" placeholder="${this.voiceEnabled && this.alwaysListen ? 'Speaking hands-free or type a message...' : 'Message Crivi or say \"Hey Crivi\"...'}" value="${this.escapeAttr(this.draftText)}" />
                 <button
                   type="button"
                   class="crivi-action-circle ${this.state === "listening" ? "is-listening" : this.draftText.trim() ? "is-send" : ""}"
                   data-crivi-action-btn
-                  title="${this.state === "speaking" ? "Stop speaking" : this.state === "listening" ? "Listening hands-free" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
-                  aria-label="${this.state === "speaking" ? "Stop speaking" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
+                  title="${this.state === "speaking" ? "Stop speaking now" : this.state === "listening" ? "Listening hands-free" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
+                  aria-label="${this.state === "speaking" ? "Stop speaking now" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
                 >
                   ${this.renderActionIcon()}
                 </button>
@@ -913,6 +1022,11 @@
               : !this.panelOpen && this.voiceEnabled && this.alwaysListen && this.state !== "sleeping"
                 ? `<button type="button" class="crivi-listening-pill" data-crivi-open-panel><span class="crivi-live-dot"></span>Listening</button>`
                 : ""
+          }
+          ${
+            !this.panelOpen
+              ? `<button type="button" class="crivi-mini-off-btn" data-crivi-power-off title="Turn Off Crivi Completely" aria-label="Turn Off Crivi Completely">${ICONS.power}</button>`
+              : ""
           }
           <button
             type="button"
@@ -995,8 +1109,12 @@
       actionBtn?.addEventListener("click", () => {
         if (this.state === "speaking") {
           this.tts.stop();
-          this.resumeListeningAfterTurn(240);
-          if (!this.alwaysListen || !this.voiceEnabled) this.setState("idle");
+          this.setState("idle");
+          if (this.voiceEnabled && this.alwaysListen) {
+            this.resumeListeningAfterTurn(650);
+          } else if (this.continuousWake) {
+            this.startWakeWordListening();
+          }
           return;
         }
         if (this.state === "listening") {
@@ -1023,6 +1141,29 @@
 
       root.querySelector("[data-crivi-sleep]")?.addEventListener("click", () => {
         this.goToSleep(true);
+      });
+
+      root.querySelectorAll("[data-crivi-power-off]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.turnCompletelyOff();
+        });
+      });
+
+      root.querySelector("[data-crivi-mute]")?.addEventListener("click", () => {
+        this.tts.setMuted(!this.tts.muted);
+        if (this.tts.muted && this.state === "speaking") {
+          this.setState("idle");
+          if (this.voiceEnabled && this.alwaysListen) this.resumeListeningAfterTurn(250);
+        } else {
+          this.render();
+        }
+      });
+
+      root.querySelector("[data-crivi-vol]")?.addEventListener("input", (e) => {
+        const pct = Number(e.target.value || 0);
+        this.tts.setVolume(pct / 100);
+        if (pct === 0) this.tts.setMuted(true);
       });
 
       root.querySelector("[data-crivi-lang]")?.addEventListener("change", (e) => {

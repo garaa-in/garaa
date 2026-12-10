@@ -391,6 +391,52 @@
   background: #60a5fa;
 }
 
+.crivi-off-pill,
+.crivi-mini-off-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.94);
+  color: #52525b;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.crivi-off-pill { padding: 6px 11px; }
+.crivi-mini-off-btn { padding: 6px; color: #71717a; }
+.crivi-off-pill:hover,
+.crivi-mini-off-btn:hover { background: #fee2e2; color: #b91c1c; border-color: rgba(185, 28, 28, 0.25); }
+.garaa-dark .crivi-off-pill,
+.garaa-dark .crivi-mini-off-btn {
+  background: rgba(24, 24, 27, 0.94);
+  color: #a1a1aa;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.crivi-ghost-btn.crivi-power-btn:hover { color: #dc2626; background: rgba(239, 68, 68, 0.1); }
+.crivi-ghost-btn.is-muted { color: #dc2626; }
+
+.crivi-vol-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.crivi-vol-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #71717a;
+}
+.crivi-vol-range {
+  width: 58px;
+  height: 4px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
 .crivi-ghost-select,
 .crivi-ghost-btn {
   border: none;
