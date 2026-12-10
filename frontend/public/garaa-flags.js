@@ -182,13 +182,21 @@
     try {
       localStorage.setItem("garaa-language", target);
     } catch {}
-    if (target === "en") {
-      applyCookieAcrossDomains("", true);
-    } else {
+    // Always clear any stale host/apex googtrans cookies first so duplicates never shadow new language
+    applyCookieAcrossDomains("", true);
+    if (target !== "en") {
       applyCookieAcrossDomains(`/en/${target}`, false);
     }
     document.documentElement.lang = target;
   }
+
+  // Sync cookie early before Google Translate script runs on reload
+  try {
+    const earlySaved = localStorage.getItem("garaa-language") || "en";
+    if (earlySaved && earlySaved !== "en") {
+      setLanguageCookie(earlySaved);
+    }
+  } catch {}
 
   async function waitForComboOption(targetLang, timeoutMs = 4000) {
     const start = Date.now();
@@ -205,16 +213,23 @@
 
   async function changeSiteLanguage(lang) {
     const target = lang || "en";
+    const wasTranslated =
+      document.documentElement.classList.contains("translated-ltr") ||
+      document.documentElement.classList.contains("translated-rtl") ||
+      Boolean(document.querySelector("font[dir], .goog-te-banner-frame"));
+
     setLanguageCookie(target);
 
     if (target === "en") {
-      const wasTranslated =
-        document.documentElement.classList.contains("translated-ltr") ||
-        document.documentElement.classList.contains("translated-rtl") ||
-        Boolean(document.querySelector("font[dir], .goog-te-banner-frame"));
       if (wasTranslated) {
         window.location.reload();
       }
+      return;
+    }
+
+    // Switching from one non-English language directly to another works most reliably from a clean English DOM
+    if (wasTranslated) {
+      window.location.reload();
       return;
     }
 

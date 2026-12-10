@@ -31,5 +31,12 @@ export const config = {
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
   rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '200', 10),
   databasePasswordPin: (process.env.DATABASE_PASSWORD_PIN || process.env.ADMIN_PASSWORD || 'qkimaihukhalnayak').trim(),
-  adminPassword: (process.env.ADMIN_PASSWORD || process.env.DATABASE_PASSWORD_PIN || 'qkimaihukhalnayak').trim()
+  adminPassword: (process.env.ADMIN_PASSWORD || process.env.DATABASE_PASSWORD_PIN || 'qkimaihukhalnayak').trim(),
+  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
+  geminiModel: (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim(),
+  geminiFallbackModel: (process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite').trim(),
+  picovoiceAccessKey: (process.env.PICOVOICE_ACCESS_KEY || '').trim(),
+  criviRateLimitWindowMs: parseInt(process.env.CRIVI_RATE_LIMIT_WINDOW_MS || '300000', 10),
+  criviRateLimitMax: parseInt(process.env.CRIVI_RATE_LIMIT_MAX || '30', 10),
+  criviSessionTtlMs: parseInt(process.env.CRIVI_SESSION_TTL_MS || '900000', 10)
 };

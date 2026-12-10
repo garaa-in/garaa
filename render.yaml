@@ -19,3 +19,11 @@ services:
         generateValue: true
       - key: DATABASE_URL
         value: file:./dev.db
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite
+      - key: PICOVOICE_ACCESS_KEY
+        sync: false
