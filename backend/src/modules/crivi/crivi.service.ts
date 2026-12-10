@@ -205,54 +205,79 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
       .filter(Boolean)
       .join('\n\n');
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const candidates = Array.from(
+      new Set([config.geminiModel, config.geminiFallbackModel, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter(Boolean))
+    );
 
-    try {
-      const response = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': config.geminiApiKey
-        },
-        body: JSON.stringify({
-          model: config.geminiModel,
-          system_instruction: systemInstruction,
-          input: promptInput,
-          store: false,
-          generation_config: {
-            temperature: 0.25,
-            max_output_tokens: 320
+    let lastFailureCode: CriviResponsePayload['aiStatus'] = 'AI_UNAVAILABLE';
+
+    for (const model of candidates) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': config.geminiApiKey,
+            'Api-Revision': '2026-05-20'
+          },
+          body: JSON.stringify({
+            model,
+            system_instruction: systemInstruction,
+            input: promptInput,
+            store: false,
+            generation_config: {
+              temperature: 0.25,
+              max_output_tokens: 340
+            }
+          }),
+          signal: controller.signal
+        });
+
+        if (response.status === 429) {
+          lastFailureCode = 'AI_QUOTA_EXCEEDED';
+          continue;
+        }
+        if (response.status === 401 || response.status === 403) {
+          return { ok: false, code: 'AI_INVALID_KEY' };
+        }
+        if (!response.ok) {
+          lastFailureCode = 'AI_UNAVAILABLE';
+          continue;
+        }
+
+        const payload: any = await response.json();
+        const textParts: string[] = [];
+        const steps = Array.isArray(payload?.steps) ? payload.steps : [];
+        for (let i = steps.length - 1; i >= 0; i--) {
+          if (steps[i]?.type === 'model_output' && Array.isArray(steps[i]?.content)) {
+            for (const part of steps[i].content) {
+              if (part?.type === 'text' && typeof part.text === 'string') {
+                textParts.push(part.text);
+              }
+            }
+            if (textParts.length) break;
           }
-        }),
-        signal: controller.signal
-      });
-
-      if (response.status === 429) return { ok: false, code: 'AI_QUOTA_EXCEEDED' };
-      if (response.status === 401 || response.status === 403) return { ok: false, code: 'AI_INVALID_KEY' };
-      if (!response.ok) return { ok: false, code: 'AI_UNAVAILABLE' };
-
-      const payload: any = await response.json();
-      const steps = Array.isArray(payload?.steps) ? payload.steps : [];
-      const textParts: string[] = [];
-      for (let i = steps.length - 1; i >= 0; i--) {
-        if (steps[i]?.type === 'model_output' && Array.isArray(steps[i]?.content)) {
-          for (const part of steps[i].content) {
-            if (part?.type === 'text' && typeof part.text === 'string') {
-              textParts.push(part.text);
+        }
+        if (!textParts.length && Array.isArray(payload?.outputs)) {
+          for (let i = payload.outputs.length - 1; i >= 0; i--) {
+            const out = payload.outputs[i];
+            if (out?.type === 'text' && typeof out.text === 'string') {
+              textParts.push(out.text);
             }
           }
-          if (textParts.length) break;
         }
+        const combined = textParts.join(' ').trim();
+        if (combined) return { ok: true, text: combined };
+      } catch {
+        lastFailureCode = 'AI_UNAVAILABLE';
+      } finally {
+        clearTimeout(timer);
       }
-      const combined = textParts.join(' ').trim();
-      if (!combined) return { ok: false, code: 'AI_UNAVAILABLE' };
-      return { ok: true, text: combined };
-    } catch {
-      return { ok: false, code: 'AI_UNAVAILABLE' };
-    } finally {
-      clearTimeout(timer);
     }
+
+    return { ok: false, code: lastFailureCode };
   }
 }
 

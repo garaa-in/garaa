@@ -293,7 +293,7 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-async function tryUpstreamRender(routePath, method, headers, bodyObj) {
+async function tryUpstreamRender(routePath, method, headers, bodyObj, timeoutMs = 11000) {
   try {
     const fwdHeaders = { 'Content-Type': 'application/json' };
     if (headers.authorization) fwdHeaders.Authorization = headers.authorization;
@@ -302,7 +302,7 @@ async function tryUpstreamRender(routePath, method, headers, bodyObj) {
       method,
       headers: fwdHeaders,
       body: method === 'GET' ? undefined : JSON.stringify(bodyObj || {}),
-      signal: AbortSignal.timeout(4500)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     if (!res.ok) return null;
     return await res.json();
@@ -312,7 +312,7 @@ async function tryUpstreamRender(routePath, method, headers, bodyObj) {
 }
 
 async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
-  const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+  const models = [process.env.GEMINI_MODEL || 'gemini-4-hydrogen', process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   const langName = lang === 'hi' ? 'natural conversational Hindi (Devanagari)' : lang === 'mr' ? 'natural conversational Marathi (Devanagari)' : 'natural conversational English';
   const kb = PAGE_KB[pageCtx.pageId] || PAGE_KB.dashboard;
   const sys = [
@@ -321,32 +321,37 @@ async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
     `Current page: ${kb.label} — ${kb.en}`
   ].join('\n');
 
-  try {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        model,
-        system_instruction: sys,
-        input: `Context: ${JSON.stringify({ pageId: pageCtx.pageId, activeResultSummary: pageCtx.activeResultSummary || null })}\nQuestion: ${utterance}`,
-        store: false,
-        generation_config: { temperature: 0.25, max_output_tokens: 320 }
-      }),
-      signal: AbortSignal.timeout(9000)
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const steps = Array.isArray(data?.steps) ? data.steps : [];
-    for (let i = steps.length - 1; i >= 0; i--) {
-      if (steps[i]?.type === 'model_output' && Array.isArray(steps[i]?.content)) {
-        const text = steps[i].content.filter((p) => p?.type === 'text' && p.text).map((p) => p.text).join(' ').trim();
-        if (text) return text;
+  for (const model of models) {
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey, 'Api-Revision': '2026-05-20' },
+        body: JSON.stringify({
+          model,
+          system_instruction: sys,
+          input: `Context: ${JSON.stringify({ pageId: pageCtx.pageId, activeResultSummary: pageCtx.activeResultSummary || null })}\nQuestion: ${utterance}`,
+          store: false,
+          generation_config: { temperature: 0.25, max_output_tokens: 340 }
+        }),
+        signal: AbortSignal.timeout(9000)
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const steps = Array.isArray(data?.steps) ? data.steps : [];
+      for (let i = steps.length - 1; i >= 0; i--) {
+        if (steps[i]?.type === 'model_output' && Array.isArray(steps[i]?.content)) {
+          const text = steps[i].content.filter((p) => p?.type === 'text' && p.text).map((p) => p.text).join(' ').trim();
+          if (text) return text;
+        }
       }
-    }
-    return null;
-  } catch {
-    return null;
+      if (Array.isArray(data?.outputs)) {
+        for (let i = data.outputs.length - 1; i >= 0; i--) {
+          if (data.outputs[i]?.type === 'text' && data.outputs[i].text) return data.outputs[i].text.trim();
+        }
+      }
+    } catch {}
   }
+  return null;
 }
 
 async function callGeminiTts(text, lang, apiKey) {
