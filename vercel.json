@@ -8,6 +8,10 @@
       "destination": "/api/crivi?route=:path*"
     },
     {
+      "source": "/api/v1/cyber-alerts/:path*",
+      "destination": "/api/cyber-alerts?route=:path*"
+    },
+    {
       "source": "/api/v1/(.*)",
       "destination": "https://garaa-identity-staging.onrender.com/api/v1/$1"
     },
