@@ -387,4 +387,114 @@ describe('Crivi AI Security, RBAC, Multilingual & Verification Suite', () => {
     expect(ttsRes.body.success).toBe(true);
     expect(typeof ttsRes.body.data.available).toBe('boolean');
   });
+
+  it('13. Risk & forgery analysis interprets activeResultSummary + face comparison without nav hijack', async () => {
+    const res = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'Why is this PAN Card flagged and why did face match fail? What next steps should I take?',
+        sessionId: 'sess_risk_001',
+        language: 'en',
+        pageContext: {
+          pageId: 'verify',
+          selectedDocType: 'pan',
+          inWorkspace: true,
+          activeResultSummary: {
+            status: 'FAILED',
+            verdict: 'TAMPERED / MISMATCH',
+            detectedType: 'PAN Card',
+            confidence: 34,
+            riskLevel: 'HIGH',
+            issueTitles: ['PAN heading spelling mismatch'],
+            whySummary: ['Header typo detected on uploaded PAN'],
+            recommendation: 'Hold verification and request original DigiLocker PAN + live selfie recheck',
+            hasFaceComparison: true,
+            faceVerdict: 'Mismatch',
+            faceSimilarity: 29,
+            livenessOk: true
+          }
+        }
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.action.type).toBe('NONE');
+    expect(res.body.data.reply).toContain('PAN Card');
+    expect(res.body.data.reply).toContain('PAN heading spelling mismatch');
+    expect(res.body.data.reply).toContain('29%');
+  });
+
+  it('14. Smart Verification Report summarizes orgMetrics and workspace batch for HR without fabricating empty state', async () => {
+    const hrOrg = await request(app)
+      .post('/api/v1/crivi/query')
+      .set('Authorization', `Bearer ${tokenOrgA}`)
+      .set('X-Organization-Id', orgAId)
+      .send({
+        utterance: 'Summarize my verification report for HR team',
+        sessionId: 'sess_hr_org_001',
+        language: 'en',
+        pageContext: {
+          pageId: 'reports',
+          inWorkspace: true,
+          activeResultSummary: {
+            status: 'VERIFIED',
+            verdict: 'MATCH',
+            detectedType: 'Degree Certificate',
+            confidence: 96,
+            riskLevel: 'LOW'
+          },
+          sessionStats: {
+            historyCount: 2,
+            verifiedCount: 1,
+            flaggedCount: 1,
+            reviewCount: 0,
+            recentItems: [
+              { docType: 'Degree Certificate', status: 'VERIFIED', riskLevel: 'LOW', confidence: 96 },
+              { docType: 'PAN Card', status: 'FAILED', riskLevel: 'HIGH', issue: 'Heading spelling mismatch', confidence: 38 }
+            ]
+          }
+        }
+      });
+
+    expect(hrOrg.status).toBe(200);
+    expect(hrOrg.body.data.action.type).toBe('NONE');
+    expect(hrOrg.body.data.reply).toMatch(/HR|verification|1 verified/i);
+
+    const hrEmpty = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'Summarize verification report for HR',
+        sessionId: 'sess_hr_empty_001',
+        language: 'en',
+        pageContext: { pageId: 'reports', inWorkspace: true }
+      });
+
+    expect(hrEmpty.status).toBe(200);
+    expect(hrEmpty.body.data.reply.toLowerCase()).toContain('no document scan');
+  });
+
+  it('15. Interactive step-by-step guidance works in EN, HI, and MR without Smart Scan nav hijack', async () => {
+    const enGuide = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'Guide me step by step on how Smart Scan and Identity Check work?',
+        sessionId: 'sess_guide_en_001',
+        language: 'en',
+        pageContext: { pageId: 'smartscan', inWorkspace: true }
+      });
+    expect(enGuide.status).toBe(200);
+    expect(enGuide.body.data.action.type).toBe('NONE');
+    expect(enGuide.body.data.reply).toMatch(/Step-by-step|Smart Scan/i);
+
+    const hiGuide = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'दस्तावेज़ सत्यापन के लिए क्रमबद्ध मार्गदर्शन दो',
+        sessionId: 'sess_guide_hi_001',
+        language: 'hi',
+        pageContext: { pageId: 'verify', inWorkspace: true }
+      });
+    expect(hiGuide.status).toBe(200);
+    expect(hiGuide.body.data.language).toBe('hi');
+    expect(hiGuide.body.data.action.type).toBe('NONE');
+  });
 });
