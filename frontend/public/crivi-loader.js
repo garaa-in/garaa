@@ -13,14 +13,14 @@
     if (document.querySelector(`link[href^="${href}"]`)) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = `${href}?v=crivi-6`;
+    link.href = `${href}?v=crivi-7`;
     document.head.appendChild(link);
   }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = `${src}?v=crivi-6`;
+      s.src = `${src}?v=crivi-7`;
       s.defer = true;
       s.onload = () => resolve();
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -31,6 +31,7 @@
   async function ensureCriviLoaded(autoAction) {
     if (loaded && window.CriviAssistantInstance) {
       if (autoAction === "enableVoice") window.CriviAssistantInstance.enableVoiceAssistant(true);
+      else if (autoAction === "resume") window.CriviAssistantInstance.enableVoiceAssistant("resume");
       else if (autoAction === "toggle") {
         window.CriviAssistantInstance.panelOpen = true;
         window.CriviAssistantInstance.setState("idle");
@@ -50,14 +51,41 @@
     }
     const inst = await loadingPromise;
     if (autoAction === "enableVoice") inst.enableVoiceAssistant(true);
+    else if (autoAction === "resume") inst.enableVoiceAssistant("resume");
     else if (autoAction === "toggle") {
       inst.panelOpen = true;
       if (!inst.reply) {
-        inst.reply = "Hey! I'm Crivi, your intelligent verification assistant. Click Enable Microphone or ask anything below.";
+        inst.reply = "Hey! I'm Crivi, your intelligent verification assistant. Click Enable Voice or ask anything below.";
       }
       inst.setState("idle");
     }
     return inst;
+  }
+
+  async function maybeResumeHandsFree() {
+    try {
+      if (localStorage.getItem("crivi-handsfree") !== "1" || localStorage.getItem("crivi-sleeping") === "1") {
+        return;
+      }
+      if (navigator.permissions && navigator.permissions.query) {
+        const st = await navigator.permissions.query({ name: "microphone" });
+        if (st && st.state === "granted") {
+          ensureCriviLoaded("resume");
+          return;
+        }
+      }
+    } catch {}
+    const resumeOnGesture = () => {
+      document.removeEventListener("pointerdown", resumeOnGesture, true);
+      document.removeEventListener("keydown", resumeOnGesture, true);
+      try {
+        if (localStorage.getItem("crivi-handsfree") === "1" && localStorage.getItem("crivi-sleeping") !== "1") {
+          ensureCriviLoaded("resume");
+        }
+      } catch {}
+    };
+    document.addEventListener("pointerdown", resumeOnGesture, { capture: true, once: true });
+    document.addEventListener("keydown", resumeOnGesture, { capture: true, once: true });
   }
 
   function mountMinimalLauncher() {
@@ -77,6 +105,7 @@
     document.body.appendChild(wrap);
     document.getElementById("crivi-boot-enable").addEventListener("click", () => ensureCriviLoaded("enableVoice"));
     document.getElementById("crivi-boot-mascot").addEventListener("click", () => ensureCriviLoaded("toggle"));
+    setTimeout(maybeResumeHandsFree, 750);
   }
 
   window.addEventListener("DOMContentLoaded", mountMinimalLauncher);

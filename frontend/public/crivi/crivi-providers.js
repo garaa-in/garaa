@@ -12,12 +12,14 @@
   const WAKE_WORD_PREFIX = "(?:hey|hi|ok|okay|hello|a|listen|yo|सुनो|अरे|हे|हाय)";
   const WAKE_NAME = "(?:crivi|crivee|crivey|crivy|krivi|kreevi|creevey|civi|sivi|nova|noah|buddy|kriti|kirti|creepy|stevie|steevy|tv|chibi|gravy)";
   const WAKE_CORE_REGEX = new RegExp(`(?:^|\\s)${WAKE_WORD_PREFIX}\\s+${WAKE_NAME}[\\s,.:!?-]*(.*)$`, "i");
-  const BARE_CRIVI_REGEX = /(?:^|\s)(?:crivi|crivee|krivi|kreevi|civi|क्रिवी|क्रिव्ही)\b[\s,.:!?-]*(.*)$/i;
+  const BARE_CRIVI_REGEX = /^\s*(?:crivi|crivee|krivi|kreevi|civi|क्रिवी|क्रिव्ही)\b[\s,.:!?-]*(.*)$/i;
   const WAKE_DEVANAGARI_REGEX = /(?:^|\s)(?:(?:हे|हाय|सुनो|अरे|ओके)\s*)?(?:क्रिवी|क्रिव्ही|नोवा|बडी|क्रिमी)[\s,.:!?-]*(.*)$/i;
+  const STOP_PHRASE_REGEX = /(?:stop|sleep|close|exit|pause|mute|shut|बंद|थांब|झोप)\s+(?:crivi|nova|buddy|assistant|क्रिवी|क्रिव्ही)/i;
 
   function parseWakePhrase(transcript) {
     const clean = String(transcript || "").trim();
     if (!clean) return { matched: false, command: "" };
+    if (STOP_PHRASE_REGEX.test(clean)) return { matched: false, command: clean };
     const m = clean.match(WAKE_CORE_REGEX) || clean.match(WAKE_DEVANAGARI_REGEX) || clean.match(BARE_CRIVI_REGEX);
     if (!m) return { matched: false, command: "" };
     return { matched: true, command: (m[1] || "").trim() };
@@ -172,6 +174,9 @@
       this.ttsAbort = null;
       this.ttsCache = new Map();
       this.neuralSupported = true;
+      this.neuralCooldownUntil = 0;
+      this.lastSpokenNorm = "";
+      this.lastSpokenAt = 0;
 
       if (this.synth && typeof this.synth.getVoices === "function") {
         this.synth.getVoices();
@@ -198,13 +203,46 @@
       return Boolean((typeof Audio !== "undefined") || (this.synth && typeof SpeechSynthesisUtterance !== "undefined"));
     }
 
+    unlockAudio() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!this.playCtx || this.playCtx.state === "closed") {
+          this.playCtx = new AudioCtx();
+        }
+        if (this.playCtx.state === "suspended") {
+          this.playCtx.resume().catch(() => {});
+        }
+      } catch {}
+    }
+
     isEchoLocked() {
       return (
         this.speaking ||
+        Boolean(this.activeSource) ||
         Boolean(this.activeAudio && !this.activeAudio.paused) ||
         Boolean(this.synth && this.synth.speaking) ||
         Date.now() < this.echoGuardUntil
       );
+    }
+
+    isLikelyEcho(transcript) {
+      if (this.isEchoLocked()) return true;
+      if (!this.lastSpokenNorm || Date.now() - this.lastSpokenAt > 2600) return false;
+      const cand = String(transcript || "")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!cand) return true;
+      if (this.lastSpokenNorm.includes(cand) && cand.length >= 8) return true;
+      const words = cand.split(" ").filter((w) => w.length >= 2);
+      if (words.length < 3) return false;
+      let hits = 0;
+      for (const w of words) {
+        if (this.lastSpokenNorm.includes(w)) hits++;
+      }
+      return hits / words.length >= 0.7;
     }
 
     scoreVoice(voice, targetLang) {
@@ -257,7 +295,7 @@
     }
 
     async fetchNeuralWav(text, lang) {
-      if (!this.neuralSupported) return null;
+      if (!this.neuralSupported || Date.now() < this.neuralCooldownUntil) return null;
       const cacheKey = `${lang}:${text}`;
       if (this.ttsCache.has(cacheKey)) {
         return this.ttsCache.get(cacheKey);
@@ -278,6 +316,9 @@
         if (!data || !data.available || !data.audioBase64) {
           if (data && (data.reason === "AI_NOT_CONFIGURED" || data.reason === "AI_INVALID_KEY")) {
             this.neuralSupported = false;
+          } else if (data && data.reason === "AI_QUOTA_EXCEEDED") {
+            // Back off Neural TTS fetches for ~62s on free-tier per-minute quota limits
+            this.neuralCooldownUntil = Date.now() + 62000;
           }
           return null;
         }
@@ -312,8 +353,12 @@
           this.playCtx = new AudioCtx();
         }
         if (this.playCtx.state === "suspended") {
-          await this.playCtx.resume();
+          await Promise.race([
+            this.playCtx.resume(),
+            new Promise((resolve) => setTimeout(resolve, 450))
+          ]);
         }
+        if (this.playCtx.state !== "running") return false;
         const bytes = decodeBase64ToBytes(b64);
         const audioBuf = await this.playCtx.decodeAudioData(bytes.buffer.slice(0));
         if (!this.speaking) return true;
@@ -337,9 +382,13 @@
         gain.connect(this.playCtx.destination);
 
         this.activeSource = src;
+        this.fallbackTimer = setTimeout(
+          () => onFinish(450),
+          Math.min(28000, Math.max(1500, Math.ceil((audioBuf.duration || 5) * 1000) + 1100))
+        );
         src.onended = () => {
           if (this.activeSource === src) this.activeSource = null;
-          onFinish(350);
+          onFinish(450);
         };
         src.start(0);
         return true;
@@ -357,7 +406,7 @@
       }
 
       let settled = false;
-      const finish = (guardMs = 350) => {
+      const finish = (guardMs = 450) => {
         if (settled) return;
         settled = true;
         this.clearTimers();
@@ -375,11 +424,14 @@
         }
         this.activeAudio = null;
         this.speaking = false;
+        this.lastSpokenAt = Date.now();
         this.echoGuardUntil = Date.now() + guardMs;
         if (hooks.onEnd) hooks.onEnd();
       };
 
       this.speaking = true;
+      this.lastSpokenNorm = String(safeText).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+      this.lastSpokenAt = Date.now();
       if (hooks.onStart) hooks.onStart();
 
       // 1. Try Gemini 3.8 Flash-Lite Neural TTS first with Web Audio broadcast volume booster
@@ -479,7 +531,8 @@
       } catch {}
       if (this.speaking) {
         this.speaking = false;
-        this.echoGuardUntil = Date.now() + 250;
+        this.lastSpokenAt = Date.now();
+        this.echoGuardUntil = Date.now() + 300;
       }
     }
   }
@@ -489,11 +542,12 @@
       this.Recognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
       this.recognition = null;
       this.active = false;
-      this.mode = "idle"; // wake | command
+      this.mode = "idle"; // wake | command | continuous
       this._opId = 0;
       this.restartTimer = null;
       this.startTimer = null;
       this.wakeFlushTimer = null;
+      this.stallFlushTimer = null;
     }
 
     isSupported() {
@@ -514,6 +568,10 @@
       if (this.wakeFlushTimer) {
         clearTimeout(this.wakeFlushTimer);
         this.wakeFlushTimer = null;
+      }
+      if (this.stallFlushTimer) {
+        clearTimeout(this.stallFlushTimer);
+        this.stallFlushTimer = null;
       }
       if (this.recognition) {
         try {
@@ -616,6 +674,155 @@
 
       // Allow any prior SpeechRecognition session 90ms to release mic hardware cleanly
       this.startTimer = setTimeout(() => launch(), 90);
+    }
+
+    startContinuousCommandLoop({ langCode, isEchoLocked, isLikelyEcho, onStart, onInterim, onCommand, onError, onMicContention }) {
+      this.stop();
+      if (!this.Recognition) {
+        onError && onError("SPEECH_UNAVAILABLE");
+        return;
+      }
+      const op = this._opId;
+      this.active = true;
+      this.mode = "continuous";
+      let restartDelay = 220;
+      let contentionRetried = false;
+
+      const dispatchTranscript = (rawText) => {
+        if (this._opId !== op) return false;
+        const clean = String(rawText || "").trim();
+        if (!clean || (isLikelyEcho && isLikelyEcho(clean))) return false;
+        const parsed = parseWakePhrase(clean);
+        const cmd = parsed.matched ? parsed.command : clean;
+        if (parsed.matched && !cmd) {
+          this.stop();
+          onCommand && onCommand({ command: "", wakeOnly: true, raw: clean });
+          return true;
+        }
+        const compact = cmd.replace(/[\s.,!?'"-]/g, "");
+        if (compact.length < 2 || /^(?:uh+|um+|hm+|ah+|oh+|er+)$/i.test(cmd)) {
+          return false;
+        }
+        this.stop();
+        onCommand && onCommand({ command: cmd, wakeOnly: false, raw: clean });
+        return true;
+      };
+
+      const launch = () => {
+        if (!this.active || this._opId !== op || document.hidden) return;
+        if (isEchoLocked && isEchoLocked()) {
+          this.restartTimer = setTimeout(() => launch(), 250);
+          return;
+        }
+        const rec = new this.Recognition();
+        this.recognition = rec;
+        rec.lang = langCode || "en-IN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 2;
+
+        let consumedIdx = 0;
+        let lastInterim = "";
+
+        rec.onstart = () => {
+          restartDelay = 220;
+          contentionRetried = false;
+          if (this._opId === op && onStart) onStart();
+        };
+
+        rec.onresult = (event) => {
+          if (this._opId !== op) return;
+          if (isEchoLocked && isEchoLocked()) {
+            consumedIdx = event.results.length;
+            if (this.stallFlushTimer) {
+              clearTimeout(this.stallFlushTimer);
+              this.stallFlushTimer = null;
+            }
+            return;
+          }
+
+          let interimChunk = "";
+          const startIdx = Math.max(consumedIdx, event.resultIndex || 0);
+          for (let i = startIdx; i < event.results.length; i++) {
+            const res = event.results[i];
+            const piece = (res[0]?.transcript || "").trim();
+            if (res.isFinal) {
+              consumedIdx = i + 1;
+              if (this.stallFlushTimer) {
+                clearTimeout(this.stallFlushTimer);
+                this.stallFlushTimer = null;
+              }
+              lastInterim = "";
+              if (piece && dispatchTranscript(piece)) return;
+            } else if (piece) {
+              interimChunk += (interimChunk ? " " : "") + piece;
+            }
+          }
+
+          if (interimChunk) {
+            if (isLikelyEcho && isLikelyEcho(interimChunk)) return;
+            const parsed = parseWakePhrase(interimChunk);
+            const shown = parsed.matched ? (parsed.command || interimChunk) : interimChunk;
+            if (onInterim && shown) onInterim(shown);
+
+            if (interimChunk !== lastInterim && shown.replace(/[\s.,!?'"-]/g, "").length >= 2) {
+              lastInterim = interimChunk;
+              if (this.stallFlushTimer) clearTimeout(this.stallFlushTimer);
+              this.stallFlushTimer = setTimeout(() => {
+                if (this._opId === op && lastInterim) {
+                  const candidate = lastInterim;
+                  lastInterim = "";
+                  dispatchTranscript(candidate);
+                }
+              }, 1350);
+            }
+          }
+        };
+
+        rec.onerror = (ev) => {
+          if (this.stallFlushTimer) {
+            clearTimeout(this.stallFlushTimer);
+            this.stallFlushTimer = null;
+          }
+          if (this._opId !== op) return;
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            this.active = false;
+            onError && onError("MIC_DENIED");
+          } else if (ev.error === "audio-capture") {
+            if (!contentionRetried) {
+              contentionRetried = true;
+              onMicContention && onMicContention();
+            }
+            restartDelay = Math.min(2400, restartDelay * 2);
+            onError && onError("AUDIO_CAPTURE");
+          } else if (ev.error === "network") {
+            restartDelay = 2500;
+            onError && onError("NETWORK_ERROR");
+          }
+          // For "no-speech" / "aborted", stay quiet and let onend re-arm listening smoothly
+        };
+
+        rec.onend = () => {
+          if (this.stallFlushTimer) {
+            clearTimeout(this.stallFlushTimer);
+            this.stallFlushTimer = null;
+          }
+          if (this.recognition === rec) this.recognition = null;
+          if (this.active && this._opId === op && !document.hidden) {
+            this.restartTimer = setTimeout(() => launch(), restartDelay);
+          }
+        };
+
+        try {
+          rec.start();
+        } catch {
+          if (this.active && this._opId === op) {
+            this.restartTimer = setTimeout(() => launch(), 420);
+          }
+        }
+      };
+
+      this.startTimer = setTimeout(() => launch(), 130);
     }
 
     captureCommand({ langCode, isEchoLocked, onInterim, onFinal, onError, onMicContention }) {

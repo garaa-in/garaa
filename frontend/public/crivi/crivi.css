@@ -323,6 +323,74 @@
   gap: 4px;
 }
 
+.crivi-mode-pill {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: transparent;
+  color: #52525b;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.crivi-mode-pill:hover {
+  background: rgba(15, 23, 42, 0.05);
+}
+.crivi-mode-pill.is-always {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.32);
+  color: #2563eb;
+}
+.garaa-dark .crivi-mode-pill {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #a1a1aa;
+}
+.garaa-dark .crivi-mode-pill.is-always {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #60a5fa;
+}
+
+.crivi-listening-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.14);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.crivi-listening-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.2);
+}
+.garaa-dark .crivi-listening-pill {
+  background: rgba(24, 24, 27, 0.95);
+  color: #60a5fa;
+  border-color: rgba(96, 165, 250, 0.32);
+}
+.crivi-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2563eb;
+  animation: criviPulseDot 1.3s ease-in-out infinite;
+}
+.garaa-dark .crivi-live-dot {
+  background: #60a5fa;
+}
+
 .crivi-ghost-select,
 .crivi-ghost-btn {
   border: none;

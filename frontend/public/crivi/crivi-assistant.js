@@ -113,6 +113,12 @@
       this.panelOpen = false;
       this.voiceEnabled = false;
       this.continuousWake = false;
+      let savedListenMode = "always";
+      try {
+        if (localStorage.getItem("crivi-listen-mode") === "wake") savedListenMode = "wake";
+      } catch {}
+      this.alwaysListen = savedListenMode === "always";
+      this.resumeTimer = null;
       this.language = "auto";
       this.transcript = "";
       this.reply = "";
@@ -166,10 +172,10 @@
 
     bindLifecycle() {
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden && this.continuousWake) {
+        if (document.hidden && (this.continuousWake || this.alwaysListen)) {
           this.stopMicResources(false);
-        } else if (!document.hidden && this.voiceEnabled && this.continuousWake && this.state !== "sleeping") {
-          this.startWakeWordListening();
+        } else if (!document.hidden && this.voiceEnabled && this.state !== "sleeping") {
+          this.resumeListeningAfterTurn(180);
         }
       });
 
@@ -196,6 +202,10 @@
     }
 
     stopMicResources(disableContinuous = true) {
+      if (this.resumeTimer) {
+        clearTimeout(this.resumeTimer);
+        this.resumeTimer = null;
+      }
       if (disableContinuous) this.continuousWake = false;
       this.stt.stop();
       this.porcupine.stop();
@@ -205,6 +215,60 @@
           this.micStream.getTracks().forEach((t) => t.stop());
         } catch {}
         this.micStream = null;
+      }
+    }
+
+    updateInterimUi(text) {
+      if (!this.rootEl) return;
+      const scroller = this.rootEl.querySelector("[data-crivi-scroll]");
+      if (!scroller) return;
+      let el = scroller.querySelector(".crivi-msg-user.is-interim");
+      if (!text) {
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+        return;
+      }
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "crivi-msg-user is-interim";
+        scroller.appendChild(el);
+      }
+      el.textContent = text;
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+
+    resumeListeningAfterTurn(delayMs = 460) {
+      if (!this.voiceEnabled || this.state === "sleeping" || document.hidden) return;
+      if (this.resumeTimer) clearTimeout(this.resumeTimer);
+      this.resumeTimer = setTimeout(() => {
+        this.resumeTimer = null;
+        if (!this.voiceEnabled || this.state === "sleeping" || document.hidden) return;
+        if (this.alwaysListen) {
+          this.startAlwaysListening();
+        } else if (this.continuousWake) {
+          this.startWakeWordListening();
+          this.setState("idle");
+        } else {
+          this.setState("idle");
+        }
+      }, delayMs);
+    }
+
+    toggleListenMode() {
+      this.alwaysListen = !this.alwaysListen;
+      try {
+        localStorage.setItem("crivi-listen-mode", this.alwaysListen ? "always" : "wake");
+      } catch {}
+      if (!this.voiceEnabled) {
+        this.render();
+        return;
+      }
+      this.stt.stop();
+      if (this.alwaysListen) {
+        this.startAlwaysListening();
+      } else {
+        this.continuousWake = true;
+        this.startWakeWordListening();
+        this.setState("idle");
       }
     }
 
@@ -219,19 +283,44 @@
     }
 
     async enableVoiceAssistant(autoListenCommand = true) {
-      this.panelOpen = true;
+      const silentResume = autoListenCommand === "resume";
+      if (!silentResume) this.panelOpen = true;
       this.errorMessage = "";
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        // Fallback cleanly if SpeechRecognition works directly without getUserMedia stream
-        if (this.stt.isSupported()) {
-          this.voiceEnabled = true;
-          this.continuousWake = true;
+      this.tts.unlockAudio();
+      try { localStorage.removeItem("crivi-sleeping"); } catch {}
+
+      const finishEnable = () => {
+        this.micStream = null;
+        this.voiceEnabled = true;
+        this.continuousWake = true;
+        try { localStorage.setItem("crivi-handsfree", "1"); } catch {}
+
+        // Pre-warm welcome greeting audio silently in background for instant zero-wait wake response
+        const warmLang = detectLangQuick("", this.language);
+        if (this.tts && typeof this.tts.prefetch === "function") {
+          this.tts.prefetch(GREETINGS[warmLang] || GREETINGS.en, warmLang);
+        }
+
+        if (this.alwaysListen && (autoListenCommand || silentResume)) {
+          this.startAlwaysListening();
+        } else if (autoListenCommand && !silentResume) {
           this.captureSpokenCommand();
+        } else {
+          this.startWakeWordListening();
+          this.setState("idle");
+        }
+      };
+
+      if (silentResume || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (this.stt.isSupported()) {
+          finishEnable();
           return;
         }
-        this.voiceEnabled = false;
-        this.errorMessage = "Microphone access is unavailable in this browser. Type your question below.";
-        this.setState("error");
+        if (!silentResume) {
+          this.voiceEnabled = false;
+          this.errorMessage = "Microphone access is unavailable in this browser. Type your question below.";
+          this.setState("error");
+        }
         return;
       }
       try {
@@ -240,25 +329,7 @@
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
         try { stream.getTracks().forEach((t) => t.stop()); } catch {}
-        this.micStream = null;
-        this.voiceEnabled = true;
-        this.continuousWake = true;
-
-        // Pre-warm welcome greeting audio silently in background for instant zero-wait wake response
-        const warmLang = detectLangQuick("", this.language);
-        if (this.tts && typeof this.tts.prefetch === "function") {
-          this.tts.prefetch(GREETINGS[warmLang] || GREETINGS.en, warmLang);
-        }
-
-        if (autoListenCommand) {
-          this.captureSpokenCommand();
-        } else {
-          const msg = 'Hands-free voice active. Say "Hey Nova", "Hey Buddy", or "Hey Crivi" anytime.';
-          this.reply = msg;
-          this.pushMessage("assistant", msg);
-          this.startWakeWordListening();
-          this.setState("idle");
-        }
+        finishEnable();
       } catch (err) {
         this.voiceEnabled = false;
         this.continuousWake = false;
@@ -268,6 +339,57 @@
             : "Could not access microphone. You can continue typing below.";
         this.setState("error");
       }
+    }
+
+    startAlwaysListening() {
+      if (!this.voiceEnabled || !this.alwaysListen || this.state === "sleeping" || document.hidden) return;
+      if (!this.stt.isSupported()) {
+        this.errorMessage = "Live speech recognition requires Chrome/Edge. Please type your message below.";
+        this.setState("error");
+        return;
+      }
+      this.releaseVisualizerMicLock();
+      this.errorMessage = "";
+      this.transcript = "";
+      this.setState("listening");
+
+      this.stt.startContinuousCommandLoop({
+        langCode: sttLocaleFor(this.language),
+        isEchoLocked: () => this.tts.isEchoLocked(),
+        isLikelyEcho: (t) => this.tts.isLikelyEcho(t),
+        onMicContention: () => {
+          this.releaseVisualizerMicLock();
+        },
+        onInterim: (interim) => {
+          this.transcript = interim;
+          this.updateInterimUi(interim);
+        },
+        onCommand: ({ command, wakeOnly }) => {
+          this.transcript = "";
+          this.updateInterimUi("");
+          if (wakeOnly) {
+            this.handleWakeDetected("");
+          } else if (command) {
+            this.processUtterance(command, false);
+          }
+        },
+        onError: (code) => {
+          if (code === "MIC_DENIED") {
+            this.transcript = "";
+            this.updateInterimUi("");
+            this.errorMessage = "Microphone permission needed. Tap Enable Voice or check browser mic permissions.";
+            this.stopMicResources(true);
+            this.voiceEnabled = false;
+            try { localStorage.removeItem("crivi-handsfree"); } catch {}
+            this.setState("error");
+          } else if (code === "AUDIO_CAPTURE") {
+            this.releaseVisualizerMicLock();
+          } else if (code === "NETWORK_ERROR") {
+            this.errorMessage = "Speech service connection interrupted; retrying automatically…";
+            this.render();
+          }
+        }
+      });
     }
 
     startWakeWordListening() {
@@ -317,7 +439,11 @@
       this.tts.speak(greetText, greetLang, {
         onEnd: () => {
           if (this.state !== "sleeping" && this.voiceEnabled) {
-            this.captureSpokenCommand();
+            if (this.alwaysListen) {
+              this.resumeListeningAfterTurn(420);
+            } else {
+              this.captureSpokenCommand();
+            }
           } else {
             this.setState("idle");
           }
@@ -365,12 +491,12 @@
             this.errorMessage = "Browser speech service unreachable. Check connection or type below.";
             this.setState("error");
           } else if (code === "NO_SPEECH" || code === "COMMAND_TIMEOUT") {
-            if (this.continuousWake) this.startWakeWordListening();
-            this.setState("idle");
+            this.resumeListeningAfterTurn(220);
+            if (!this.alwaysListen) this.setState("idle");
           } else {
             this.errorMessage = "Could not hear voice clearly. Tap the mic and try again, or type below.";
-            if (this.continuousWake) this.startWakeWordListening();
-            this.setState("error");
+            this.resumeListeningAfterTurn(350);
+            if (!this.alwaysListen) this.setState("error");
           }
         }
       });
@@ -407,10 +533,28 @@
 
     matchClientFastNavigation(utterance, lang) {
       const q = String(utterance || "").toLowerCase();
-      if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|sleep\s+crivi|क्रिवी\s*बंद|बंद\s*कर[ोा]?|थांब|झोप)/i.test(q)) {
+      if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|sleep\s+crivi|stop\s+listening|क्रिवी\s*बंद|बंद\s*कर[ोा]?|थांब|झोप)/i.test(q)) {
         return {
           reply: pickLocalMsg(lang, 'Going to sleep now.', 'मैं अभी स्लीप मोड में जा रही हूँ।', 'मी आता स्लीप मोडमध्ये जात आहे.'),
           action: { type: "SLEEP" },
+          language: lang
+        };
+      }
+      if (/^(?:wake\s+word\s+(?:mode|only)|stop\s+always\s+listening|use\s+wake\s+word)\b/i.test(q)) {
+        this.alwaysListen = false;
+        try { localStorage.setItem("crivi-listen-mode", "wake"); } catch {}
+        return {
+          reply: pickLocalMsg(lang, 'Switched to Wake Word mode. Say Hey Crivi whenever you need me.', 'वेक वर्ड मोड चालू किया गया। जब ज़रूरत हो "Hey Crivi" कहें।', 'वेक वर्ड मोड सुरू केला आहे. गरज असल्यास "Hey Crivi" म्हणा.'),
+          action: { type: "NONE" },
+          language: lang
+        };
+      }
+      if (/^(?:always\s+listen|hands\s*free(?:\s+mode)?|keep\s+listening)\b/i.test(q)) {
+        this.alwaysListen = true;
+        try { localStorage.setItem("crivi-listen-mode", "always"); } catch {}
+        return {
+          reply: pickLocalMsg(lang, 'Always-listen mode is active. Speak your commands directly without clicking.', 'ऑलवेज-लिसन मोड चालू है। बिना क्लिक किए सीधे बोलें।', 'ऑलवेज-लिसन मोड सुरू आहे. क्लिक न करता थेट बोला.'),
+          action: { type: "NONE" },
           language: lang
         };
       }
@@ -443,7 +587,28 @@
     async processUtterance(utterance, confirmedSensitive = false) {
       const clean = String(utterance || "").trim();
       if (!clean) return;
+
+      // Pause STT immediately while processing/speaking so speaker output never self-triggers Always-Listen
+      if (this.resumeTimer) {
+        clearTimeout(this.resumeTimer);
+        this.resumeTimer = null;
+      }
+      this.stt.stop();
       this.tts.stop();
+
+      const activePending = this.pendingConfirmation;
+      if (activePending && !confirmedSensitive) {
+        const q = clean.toLowerCase();
+        if (/^(?:yes|yeah|yep|confirm|ok|okay|sure|proceed|download(?:\s+it)?|हाँ|हां|हो|डाउनलोड\s*कर[ोा]?)\b/i.test(q)) {
+          await this.resolveConfirmation(true);
+          return;
+        }
+        if (/^(?:no|nope|cancel|abort|don'?t|नहीं|नको|रद्द)\b/i.test(q)) {
+          await this.resolveConfirmation(false);
+          return;
+        }
+      }
+
       this.panelOpen = true;
       this.errorMessage = "";
       this.pendingConfirmation = null;
@@ -466,8 +631,8 @@
             if (willSleep) {
               this.goToSleep(true);
             } else {
-              if (this.continuousWake) this.startWakeWordListening();
-              this.setState("idle");
+              this.resumeListeningAfterTurn(440);
+              if (!this.alwaysListen || !this.voiceEnabled) this.setState("idle");
             }
           }
         });
@@ -518,8 +683,8 @@
           if (willSleep) {
             this.goToSleep(true);
           } else {
-            if (this.continuousWake) this.startWakeWordListening();
-            this.setState("idle");
+            this.resumeListeningAfterTurn(460);
+            if (!this.alwaysListen || !this.voiceEnabled) this.setState("idle");
           }
         }
       });
@@ -538,13 +703,23 @@
       } else {
         this.reply = "Download cancelled.";
         this.pushMessage("assistant", this.reply);
-        this.setState("idle");
+        this.setState("speaking");
+        this.tts.speak(this.reply, detectLangQuick("", this.language), {
+          onEnd: () => {
+            this.resumeListeningAfterTurn(420);
+            if (!this.alwaysListen || !this.voiceEnabled) this.setState("idle");
+          }
+        });
       }
     }
 
     goToSleep(clearMemory = true) {
       this.tts.stop();
       this.stopMicResources(true);
+      try {
+        localStorage.removeItem("crivi-handsfree");
+        localStorage.setItem("crivi-sleeping", "1");
+      } catch {}
       this.panelOpen = false;
       this.transcript = "";
       this.pendingConfirmation = null;
@@ -571,7 +746,7 @@
       const isActiveVoice = ["listening", "processing", "speaking"].includes(this.state);
       const stateText =
         this.state === "listening"
-          ? "Listening"
+          ? (this.alwaysListen ? "Always Listening" : "Listening")
           : this.state === "processing"
             ? "Thinking"
             : this.state === "speaking"
@@ -660,6 +835,12 @@
                 </div>
               </div>
               <div class="crivi-header-actions">
+                <button
+                  type="button"
+                  class="crivi-mode-pill ${this.alwaysListen ? "is-always" : ""}"
+                  data-crivi-mode-toggle
+                  title="${this.alwaysListen ? "Always listening for commands after every reply (click for Wake Word only)" : "Waiting for Hey Crivi (click for Always Listening)"}"
+                >${this.alwaysListen ? "Always On" : "Wake Word"}</button>
                 <select class="crivi-ghost-select" aria-label="Voice language" data-crivi-lang>
                   <option value="auto" ${this.language === "auto" ? "selected" : ""}>Auto</option>
                   <option value="en" ${this.language === "en" ? "selected" : ""}>EN</option>
@@ -696,18 +877,26 @@
               ${
                 !this.voiceEnabled
                   ? `<div class="crivi-voice-hint">
-                      <span>Voice wake-word is off</span>
-                      <button type="button" class="crivi-voice-link" data-crivi-enable-mic>Enable "Hey Crivi"</button>
+                      <span>Voice is off</span>
+                      <button type="button" class="crivi-voice-link" data-crivi-enable-mic>Enable Always-Listen</button>
                     </div>`
-                  : ""
+                  : this.alwaysListen
+                    ? `<div class="crivi-voice-hint">
+                        <span>Always listening — speak any command</span>
+                        <button type="button" class="crivi-voice-link" data-crivi-mode-toggle>Wake Only</button>
+                      </div>`
+                    : `<div class="crivi-voice-hint">
+                        <span>Wake word active ("Hey Crivi")</span>
+                        <button type="button" class="crivi-voice-link" data-crivi-mode-toggle>Always Listen</button>
+                      </div>`
               }
               <form class="crivi-composer" data-crivi-form>
-                <input class="crivi-text-input" type="text" placeholder='Message Crivi or say "Hey Crivi"...' value="${this.escapeAttr(this.draftText)}" />
+                <input class="crivi-text-input" type="text" placeholder="${this.voiceEnabled && this.alwaysListen ? 'Speaking hands-free or type a message...' : 'Message Crivi or say \"Hey Crivi\"...'}" value="${this.escapeAttr(this.draftText)}" />
                 <button
                   type="button"
                   class="crivi-action-circle ${this.state === "listening" ? "is-listening" : this.draftText.trim() ? "is-send" : ""}"
                   data-crivi-action-btn
-                  title="${this.state === "speaking" ? "Stop speaking" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
+                  title="${this.state === "speaking" ? "Stop speaking" : this.state === "listening" ? "Listening hands-free" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
                   aria-label="${this.state === "speaking" ? "Stop speaking" : this.draftText.trim() ? "Send" : "Speak to Crivi"}"
                 >
                   ${this.renderActionIcon()}
@@ -721,7 +910,9 @@
           ${
             !this.panelOpen && !this.voiceEnabled
               ? `<button type="button" class="crivi-enable-pill" data-crivi-enable-pill>Enable Voice</button>`
-              : ""
+              : !this.panelOpen && this.voiceEnabled && this.alwaysListen && this.state !== "sleeping"
+                ? `<button type="button" class="crivi-listening-pill" data-crivi-open-panel><span class="crivi-live-dot"></span>Listening</button>`
+                : ""
           }
           <button
             type="button"
@@ -770,6 +961,17 @@
         this.render();
       });
 
+      root.querySelectorAll("[data-crivi-mode-toggle]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.toggleListenMode();
+        });
+      });
+
+      root.querySelector("[data-crivi-open-panel]")?.addEventListener("click", () => {
+        this.panelOpen = true;
+        this.render();
+      });
+
       root.querySelector("[data-crivi-enable-pill]")?.addEventListener("click", () => {
         this.enableVoiceAssistant(true);
       });
@@ -793,15 +995,20 @@
       actionBtn?.addEventListener("click", () => {
         if (this.state === "speaking") {
           this.tts.stop();
-          if (this.continuousWake) this.startWakeWordListening();
-          this.setState("idle");
+          this.resumeListeningAfterTurn(240);
+          if (!this.alwaysListen || !this.voiceEnabled) this.setState("idle");
           return;
         }
         if (this.state === "listening") {
           this.stt.stop();
           this.transcript = "";
-          if (this.continuousWake) this.startWakeWordListening();
-          this.setState("idle");
+          this.updateInterimUi("");
+          if (this.alwaysListen) {
+            this.resumeListeningAfterTurn(80);
+          } else {
+            if (this.continuousWake) this.startWakeWordListening();
+            this.setState("idle");
+          }
           return;
         }
         const val = inputEl ? inputEl.value.trim() : "";
@@ -821,8 +1028,8 @@
       root.querySelector("[data-crivi-lang]")?.addEventListener("change", (e) => {
         this.language = e.target.value;
         this.render();
-        if (this.voiceEnabled && this.continuousWake) {
-          this.startWakeWordListening();
+        if (this.voiceEnabled) {
+          this.resumeListeningAfterTurn(60);
         }
       });
 
