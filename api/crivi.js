@@ -312,16 +312,17 @@ async function tryUpstreamRender(routePath, method, headers, bodyObj, timeoutMs 
 }
 
 async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
-  const models = [process.env.GEMINI_MODEL || 'gemini-4-hydrogen', process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  const models = [process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite', process.env.GEMINI_MODEL || 'gemini-4-hydrogen', 'gemini-3.8-flash'];
   const langName = lang === 'hi' ? 'natural conversational Hindi (Devanagari)' : lang === 'mr' ? 'natural conversational Marathi (Devanagari)' : 'natural conversational English';
   const kb = PAGE_KB[pageCtx.pageId] || PAGE_KB.dashboard;
   const sys = [
-    `You are Crivi AI inside Crivex, an AI document verification platform. Reply warmly in ${langName} (2-4 clear conversational sentences, no markdown bullets).`,
+    `You are Crivi AI inside Crivex, an AI document verification platform. Reply warmly in ${langName} (1-3 clear spoken sentences, no markdown bullets).`,
     'Never invent verification records or declare anyone a criminal. Distinguish local optical checks from official government databases. For DPDP legal questions, note it is general info, not formal legal advice.',
     `Current page: ${kb.label} — ${kb.en}`
   ].join('\n');
 
   for (const model of models) {
+    const thinkingLevel = /flash-lite|3\.6-flash/i.test(model) ? 'minimal' : 'low';
     try {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
         method: 'POST',
@@ -331,9 +332,9 @@ async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
           system_instruction: sys,
           input: `Context: ${JSON.stringify({ pageId: pageCtx.pageId, activeResultSummary: pageCtx.activeResultSummary || null })}\nQuestion: ${utterance}`,
           store: false,
-          generation_config: { temperature: 0.25, max_output_tokens: 340 }
+          generation_config: { temperature: 0.25, thinking_level: thinkingLevel, max_output_tokens: 768 }
         }),
-        signal: AbortSignal.timeout(9000)
+        signal: AbortSignal.timeout(8000)
       });
       if (!res.ok) continue;
       const data = await res.json();

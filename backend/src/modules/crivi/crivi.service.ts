@@ -177,8 +177,8 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
       'You are Crivi AI, a friendly, warm, articulate voice assistant inside Crivex (never sound scripted or robotic).',
       `Respond strictly in ${langName}.`,
       isExplainAsk
-        ? 'The user asked for an explanation: explain clearly in 3 to 5 warm, natural spoken sentences so someone listening understands step by step.'
-        : 'Keep spoken responses clear and conversational (2 to 4 concise sentences max). Avoid markdown asterisks, bullet symbols, or raw code formatting so speech synthesis reads cleanly.',
+        ? 'The user asked for an explanation: explain clearly in 2 to 3 natural spoken sentences so it sounds crisp and fast over voice.'
+        : 'Keep spoken responses direct and conversational (1 to 3 concise sentences). Avoid markdown asterisks or bullet symbols.',
       'STRICT RULES:',
       '- Never invent verification results, database numbers, scores, or API statuses.',
       '- Distinguish suspicious/needs-review findings from confirmed fraud.',
@@ -205,8 +205,9 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
       .filter(Boolean)
       .join('\n\n');
 
+    // Prefer fastest conversational voice model first (minimal/low thinking) to keep voice latency crisp
     const candidates = Array.from(
-      new Set([config.geminiModel, config.geminiFallbackModel, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter(Boolean))
+      new Set([config.geminiFallbackModel, config.geminiModel, 'gemini-3.8-flash'].filter(Boolean))
     );
 
     let lastFailureCode: CriviResponsePayload['aiStatus'] = 'AI_UNAVAILABLE';
@@ -214,6 +215,7 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
     for (const model of candidates) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 9000);
+      const thinkingLevel = /flash-lite|3\.6-flash/i.test(model) ? 'minimal' : 'low';
       try {
         const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
           method: 'POST',
@@ -229,7 +231,8 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
             store: false,
             generation_config: {
               temperature: 0.25,
-              max_output_tokens: 340
+              thinking_level: thinkingLevel,
+              max_output_tokens: 768
             }
           }),
           signal: controller.signal

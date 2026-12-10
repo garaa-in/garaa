@@ -244,6 +244,12 @@
         this.voiceEnabled = true;
         this.continuousWake = true;
 
+        // Pre-warm welcome greeting audio silently in background for instant zero-wait wake response
+        const warmLang = detectLangQuick("", this.language);
+        if (this.tts && typeof this.tts.prefetch === "function") {
+          this.tts.prefetch(GREETINGS[warmLang] || GREETINGS.en, warmLang);
+        }
+
         if (autoListenCommand) {
           this.captureSpokenCommand();
         } else {
@@ -399,6 +405,41 @@
       }
     }
 
+    matchClientFastNavigation(utterance, lang) {
+      const q = String(utterance || "").toLowerCase();
+      if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|sleep\s+crivi|क्रिवी\s*बंद|बंद\s*कर[ोा]?|थांब|झोप)/i.test(q)) {
+        return {
+          reply: pickLocalMsg(lang, 'Going to sleep now.', 'मैं अभी स्लीप मोड में जा रही हूँ।', 'मी आता स्लीप मोडमध्ये जात आहे.'),
+          action: { type: "SLEEP" },
+          language: lang
+        };
+      }
+      const fastNav = [
+        [/(?:open|show|go\s+to)\s+(?:my\s+)?dashboard|डैशबोर्ड|डॅशबोर्ड/i, "dashboard", "Opening Dashboard.", "डैशबोर्ड खोल रही हूँ।", "डॅशबोर्ड उघडत आहे."],
+        [/(?:verify\s+(?:a\s+)?document|open\s+verify|start\s+verification|scan\s+document|डॉक्यूमेंट\s*वेरिफाई|दस्तावेज़\s*जांच|दस्तऐवज\s*तपासा)/i, "verify", "Opening Verify Document.", "दस्तावेज़ सत्यापन पेज खोल रही हूँ।", "दस्तऐवज पडताळणी पृष्ठ उघडत आहे."],
+        [/(?:smart\s*scan|auto\s*scan|स्मार्ट\s*स्कैन|स्मार्ट\s*स्कॅन)/i, "smartscan", "Opening Smart Scan.", "स्मार्ट स्कैन खोल रही हूँ।", "स्मार्ट स्कॅन उघडत आहे."],
+        [/(?:identity\s*check|face\s*match|compare\s*face|आइडेंटिटी\s*चेक|चेहरा\s*मिलान|ओळख\s*तपासा)/i, "identity", "Opening Identity Check.", "आइडेंटिटी चेक खोल रही हूँ।", "ओळख पडताळणी उघडत आहे."],
+        [/(?:verification\s+history|show\s+(?:my\s+)?history|past\s+scans|हिस्ट्री|इतिहास)/i, "history", "Opening Verification History.", "वेरिफिकेशन हिस्ट्री खोल रही हूँ।", "पडताळणी इतिहास उघडत आहे."],
+        [/(?:open|show)\s+(?:my\s+)?(?:verification\s+)?reports?|रिपोर्ट्स|अहवाल\s*दाखवा/i, "reports", "Opening Reports.", "रिपोर्ट्स पेज खोल रही हूँ।", "अहवाल पृष्ठ उघडत आहे."],
+        [/(?:open|show)\s+(?:my\s+)?profile|प्रोफाइल|प्रोफाईल/i, null, "Opening your profile.", "आपकी प्रोफाइल खोल रही हूँ।", "तुमचे प्रोफाईल उघडत आहे."],
+        [/(?:cyber\s*intelligence|watchlist|साइबर\s*इंटेलिजेंस)/i, "cyberintel", "Opening Cyber Intelligence.", "साइबर इंटेलिजेंस खोल रही हूँ।", "सायबर इंटेलिजन्स उघडत आहे."],
+        [/(?:integrations?|digilocker|एकीकरण|इंटीग्रेशन)/i, "digilocker", "Opening Integrations.", "इंटीग्रेशन पेज खोल रही हूँ।", "इंटिग्रेशन पृष्ठ उघडत आहे."],
+        [/(?:^go\s+back\b|previous\s+page|navigate\s+back|वापस\s*जाओ|मागे\s*जा)/i, "__BACK__", "Going back.", "वापस जा रही हूँ।", "मागे जात आहे."]
+      ];
+      for (const [rx, target, en, hi, mr] of fastNav) {
+        if (rx.test(q)) {
+          if (target === "__BACK__") {
+            return { reply: pickLocalMsg(lang, en, hi, mr), action: { type: "GO_BACK" }, language: lang };
+          }
+          if (target === null) {
+            return { reply: pickLocalMsg(lang, en, hi, mr), action: { type: "OPEN_PROFILE", targetView: "settings" }, language: lang };
+          }
+          return { reply: pickLocalMsg(lang, en, hi, mr), action: { type: "NAVIGATE", targetView: target }, language: lang };
+        }
+      }
+      return null;
+    }
+
     async processUtterance(utterance, confirmedSensitive = false) {
       const clean = String(utterance || "").trim();
       if (!clean) return;
@@ -409,6 +450,30 @@
       this.transcript = "";
       this.draftText = "";
       this.pushMessage("user", clean);
+
+      const quickLang = detectLangQuick(clean, this.language);
+      const clientFast = !confirmedSensitive ? this.matchClientFastNavigation(clean, quickLang) : null;
+      if (clientFast) {
+        this.reply = clientFast.reply;
+        this.pushMessage("assistant", this.reply);
+        if (clientFast.action.type !== "SLEEP") {
+          this.executeAllowlistedAction(clientFast.action);
+        }
+        const willSleep = clientFast.action.type === "SLEEP";
+        this.setState("speaking");
+        this.tts.speak(this.reply, clientFast.language, {
+          onEnd: () => {
+            if (willSleep) {
+              this.goToSleep(true);
+            } else {
+              if (this.continuousWake) this.startWakeWordListening();
+              this.setState("idle");
+            }
+          }
+        });
+        return;
+      }
+
       this.setState("processing");
 
       const ctx = this.getPageContext();

@@ -146,12 +146,16 @@
       .slice(0, 650);
   }
 
-  function decodeBase64ToBlob(b64, mimeType) {
+  function decodeBase64ToBytes(b64) {
     const bin = atob(b64);
     const len = bin.length;
     const bytes = new Uint8Array(len);
     for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
-    return new Blob([bytes], { type: mimeType || "audio/wav" });
+    return bytes;
+  }
+
+  function decodeBase64ToBlob(b64, mimeType) {
+    return new Blob([decodeBase64ToBytes(b64)], { type: mimeType || "audio/wav" });
   }
 
   class SpeechSynthesisTtsProvider {
@@ -163,6 +167,8 @@
       this.earlyCheckTimer = null;
       this.activeAudio = null;
       this.activeAudioUrl = null;
+      this.activeSource = null;
+      this.playCtx = null;
       this.ttsAbort = null;
       this.ttsCache = new Map();
       this.neuralSupported = true;
@@ -290,6 +296,58 @@
       }
     }
 
+    async prefetch(text, lang = "en") {
+      const safeText = normalizeSpokenText(text);
+      if (!safeText || !this.neuralSupported) return;
+      try {
+        await this.fetchNeuralWav(safeText, lang);
+      } catch {}
+    }
+
+    async playBoostedAudioBuffer(b64, onFinish) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      try {
+        if (!this.playCtx || this.playCtx.state === "closed") {
+          this.playCtx = new AudioCtx();
+        }
+        if (this.playCtx.state === "suspended") {
+          await this.playCtx.resume();
+        }
+        const bytes = decodeBase64ToBytes(b64);
+        const audioBuf = await this.playCtx.decodeAudioData(bytes.buffer.slice(0));
+        if (!this.speaking) return true;
+
+        const src = this.playCtx.createBufferSource();
+        src.buffer = audioBuf;
+
+        // Broadcast voice compressor + Gain boost for fuller, louder speaker output without clipping
+        const comp = this.playCtx.createDynamicsCompressor();
+        comp.threshold.value = -20;
+        comp.knee.value = 14;
+        comp.ratio.value = 5;
+        comp.attack.value = 0.002;
+        comp.release.value = 0.18;
+
+        const gain = this.playCtx.createGain();
+        gain.gain.value = 2.6;
+
+        src.connect(comp);
+        comp.connect(gain);
+        gain.connect(this.playCtx.destination);
+
+        this.activeSource = src;
+        src.onended = () => {
+          if (this.activeSource === src) this.activeSource = null;
+          onFinish(350);
+        };
+        src.start(0);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     async speak(text, lang = "en", hooks = {}) {
       this.stop();
       const safeText = normalizeSpokenText(text);
@@ -299,10 +357,18 @@
       }
 
       let settled = false;
-      const finish = (guardMs = 450) => {
+      const finish = (guardMs = 350) => {
         if (settled) return;
         settled = true;
         this.clearTimers();
+        if (this.activeSource) {
+          try {
+            this.activeSource.onended = null;
+            this.activeSource.stop();
+            this.activeSource.disconnect();
+          } catch {}
+          this.activeSource = null;
+        }
         if (this.activeAudioUrl) {
           try { URL.revokeObjectURL(this.activeAudioUrl); } catch {}
           this.activeAudioUrl = null;
@@ -316,27 +382,30 @@
       this.speaking = true;
       if (hooks.onStart) hooks.onStart();
 
-      // 1. Try Gemini 3.8 Flash-Lite Neural TTS first (true warm human speech across EN / HI / MR)
+      // 1. Try Gemini 3.8 Flash-Lite Neural TTS first with Web Audio broadcast volume booster
       const neural = await this.fetchNeuralWav(safeText, lang);
       if (!this.speaking) {
         finish(0);
         return;
       }
       if (neural) {
+        const playedBoosted = await this.playBoostedAudioBuffer(neural.audioBase64, finish);
+        if (playedBoosted) return;
+
         try {
           const blob = decodeBase64ToBlob(neural.audioBase64, neural.mimeType);
           const url = URL.createObjectURL(blob);
           this.activeAudioUrl = url;
           const audio = new Audio(url);
+          audio.volume = 1.0;
           this.activeAudio = audio;
-          audio.onended = () => finish(400);
+          audio.onended = () => finish(350);
           audio.onerror = () => {
             if (!settled) this.speakWithBrowserFallback(safeText, lang, finish);
           };
           await audio.play();
           return;
         } catch {
-          // If autoplay or audio element blocked, fall through cleanly to browser speech
           if (this.activeAudioUrl) {
             try { URL.revokeObjectURL(this.activeAudioUrl); } catch {}
             this.activeAudioUrl = null;
@@ -345,7 +414,7 @@
         }
       }
 
-      // 2. Clean Browser SpeechSynthesis Fallback (using Neural/Online voice ranking if available)
+      // 2. Clean Browser SpeechSynthesis Fallback
       this.speakWithBrowserFallback(safeText, lang, finish);
     }
 
@@ -359,19 +428,20 @@
         utt.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
         const voice = this.pickVoice(lang);
         if (voice) utt.voice = voice;
-        utt.rate = 0.96;
+        utt.volume = 1.0;
+        utt.rate = 0.98;
         utt.pitch = 1.0;
 
-        utt.onend = () => finish(450);
-        utt.onerror = () => finish(250);
+        utt.onend = () => finish(350);
+        utt.onerror = () => finish(200);
         this.synth.speak(utt);
 
         this.earlyCheckTimer = setTimeout(() => {
           if (this.speaking && this.synth && !this.synth.speaking && !this.synth.pending) {
-            finish(200);
+            finish(180);
           }
         }, 550);
-        this.fallbackTimer = setTimeout(() => finish(350), Math.min(13000, Math.max(2500, safeText.length * 85)));
+        this.fallbackTimer = setTimeout(() => finish(300), Math.min(13000, Math.max(2400, safeText.length * 80)));
       } catch {
         finish(0);
       }
@@ -382,6 +452,14 @@
       if (this.ttsAbort) {
         try { this.ttsAbort.abort(); } catch {}
         this.ttsAbort = null;
+      }
+      if (this.activeSource) {
+        try {
+          this.activeSource.onended = null;
+          this.activeSource.stop();
+          this.activeSource.disconnect();
+        } catch {}
+        this.activeSource = null;
       }
       if (this.activeAudio) {
         try {
@@ -493,7 +571,7 @@
                 return;
               }
 
-              // Hold brief 750ms grace window so user finishes full inline command
+              // Snappy flush window so inline commands trigger quickly after pause
               latestWake = { command: parsed.command, transcript };
               if (this.wakeFlushTimer) clearTimeout(this.wakeFlushTimer);
               this.wakeFlushTimer = setTimeout(() => {
@@ -503,7 +581,7 @@
                   this.stop();
                   onWake(payload.command, payload.transcript);
                 }
-              }, 750);
+              }, parsed.command.length > 0 ? 360 : 520);
               return;
             }
           }
@@ -523,7 +601,7 @@
 
         rec.onend = () => {
           if (this.active && this._opId === op && !document.hidden) {
-            this.restartTimer = setTimeout(() => launch(), 400);
+            this.restartTimer = setTimeout(() => launch(), 280);
           }
         };
 
@@ -531,13 +609,13 @@
           rec.start();
         } catch {
           if (this.active && this._opId === op) {
-            this.restartTimer = setTimeout(() => launch(), 650);
+            this.restartTimer = setTimeout(() => launch(), 450);
           }
         }
       };
 
-      // Allow any prior SpeechRecognition session 160ms to release mic hardware cleanly
-      this.startTimer = setTimeout(() => launch(), 160);
+      // Allow any prior SpeechRecognition session 90ms to release mic hardware cleanly
+      this.startTimer = setTimeout(() => launch(), 90);
     }
 
     captureCommand({ langCode, isEchoLocked, onInterim, onFinal, onError, onMicContention }) {
