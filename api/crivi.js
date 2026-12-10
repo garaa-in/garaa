@@ -181,6 +181,11 @@ function matchLocalNavigation(utterance, lang, confirmed) {
       action: { type: 'REQUEST_REPORT_DOWNLOAD', targetView: 'reports', requiresConfirmation: false }
     };
   }
+
+  const hasExplicitNavVerb = /(?:^|\b)(?:open|go\s+to|navigate|launch|switch\s+to|take\s+me\s+to|खोलो|खोलिए|उघडा|यावर\s*जा)\b/i.test(q);
+  const isAnalyticalQuestion = /\?$|^(?:why|how|what|when|which|explain|summar|analy[sz]e|tell\s+me|guide\s+me|can\s+you\s+explain|is\s+this)\b|\b(?:for\s+hr|risk\s+(?:level|score|assessment)|why\s+did|how\s+does|meaning\s+of|summarize|summary|सारांश|क्यों|कैसे|समझा|समजाव)/i.test(q);
+  if (isAnalyticalQuestion && !hasExplicitNavVerb) return null;
+
   const navRules = [
     [/(?:open|show|go\s+to)\s+(?:my\s+)?dashboard|डैशबोर्ड|डॅशबोर्ड/i, 'dashboard', 'Opening Dashboard.', 'डैशबोर्ड खोल रही हूँ।', 'डॅशबोर्ड उघडत आहे.'],
     [/(?:verify\s+(?:a\s+)?document|open\s+verify|start\s+verification|scan\s+document|डॉक्यूमेंट\s*वेरिफाई|दस्तावेज़\s*जांच|दस्तऐवज\s*तपासा)/i, 'verify', 'Opening Verify Document.', 'दस्तावेज़ सत्यापन पेज खोल रही हूँ।', 'दस्तऐवज पडताळणी पृष्ठ उघडत आहे.'],
@@ -214,11 +219,35 @@ function matchLocalNavigation(utterance, lang, confirmed) {
   return null;
 }
 
+function formatRiskNextSteps(a, lang) {
+  const flagged = /FAIL|MISMATCH|TAMPER|HIGH|CRITICAL/i.test(`${a.status || ''} ${a.verdict || ''} ${a.riskLevel || ''}`);
+  const faceNote = a.hasFaceComparison
+    ? ` Face check: ${a.faceVerdict || 'checked'}${typeof a.faceSimilarity === 'number' ? ` (${a.faceSimilarity}%)` : ''}${a.livenessOk === true ? ', liveness passed' : a.livenessOk === false ? ', liveness failed' : ''}.`
+    : '';
+  if (a.recommendation) {
+    return pickMsg(lang, `Recommended next step: ${a.recommendation}.${faceNote}`, `सुझाया गया कदम: ${a.recommendation}।`, `पुढील सुचवलेली पायरी: ${a.recommendation}.`);
+  }
+  if (flagged) {
+    return pickMsg(lang, `Risk is elevated — hold approval, re-capture glare-free original, run live Identity Check with liveness, and confirm via issuer/human review.${faceNote}`, 'जोखिम अधिक है — स्वीकृति रोकें, साफ़ मूल दस्तावेज़ दोबारा स्कैन करें, लाइव आइडेंटिटी चेक चलाएं और मानव समीक्षा कराएं।', 'धोका पातळी जास्त आहे — मंजुरी थांबवा, स्पष्ट मूळ फोटो पुन्हा स्कॅन करा, लाइव्ह ओळख तपासणी करा आणि मानवी पुनरावलोकनाकडे पाठवा.');
+  }
+  return pickMsg(lang, `Confirm printed details against the issuing authority/DigiLocker before final onboarding sign-off, and run live Identity Check if biometric proof is needed.${faceNote}`, 'अंतिम स्वीकृति से पहले डिजिलॉकर या मूल जारीकर्ता से विवरण की पुष्टि करें और आवश्यकता होने पर लाइव आइडेंटिटी चेक करें।', 'अंतिम निर्णयापूर्वी डिजिलॉकर किंवा मूळ स्रोतावरून खात्री करा आणि गरज असल्यास लाइव्ह ओळख तपासणी करा.');
+}
+
 function buildKbReply(utterance, lang, pageCtx) {
   const q = utterance.toLowerCase();
   const kb = PAGE_KB[pageCtx.pageId] || PAGE_KB.dashboard;
+  const a = pageCtx.activeResultSummary || null;
+  const stats = pageCtx.sessionStats || null;
 
   if (/(?:how\s+many\s+verifications|completed|verification\s+status|my\s+status|कितने\s*वेरिफिकेशन|मेरा\s*स्टेटस|माझे\s*किती\s*पडताळणी)/i.test(q)) {
+    if (stats && typeof stats.historyCount === 'number' && stats.historyCount > 0) {
+      return {
+        intent: 'session_stats_only',
+        authorized: false,
+        requiresSignIn: true,
+        reply: pickMsg(lang, `This browser session has ${stats.historyCount} scan(s): ${stats.verifiedCount || 0} verified, ${stats.flaggedCount || 0} flagged, ${stats.reviewCount || 0} in review. Sign in for organization database records.`, `इस ब्राउज़र सेशन में ${stats.historyCount} जांच हैं (${stats.verifiedCount || 0} वेरिफाइड, ${stats.flaggedCount || 0} फ़्लैग्ड)। संगठन के डेटाबेस आंकड़ों के लिए साइन इन करें।`, `या ब्राउझर सेशनमध्ये ${stats.historyCount} तपासण्या आहेत (${stats.verifiedCount || 0} सत्यापित, ${stats.flaggedCount || 0} फ्लॅग्ड). संस्थेच्या डेटाबेससाठी साइन इन करा.`)
+      };
+    }
     return {
       intent: 'unauthorized_metrics_request',
       authorized: false,
@@ -227,8 +256,47 @@ function buildKbReply(utterance, lang, pageCtx) {
     };
   }
 
+  if (/(?:summar[iy]|hr\b|human\s*resource|recruiter|employ|executiv|organization\s+report|overall\s+report|रिपोर्ट\s*सारांश|सारांश|एचआर|अहवाल\s*सारांश)/i.test(q)) {
+    if (a && (a.status || a.detectedType || a.hasFaceComparison)) {
+      const reasons = [...(a.issueTitles || []), ...(a.whySummary || [])].slice(0, 2).join('; ');
+      const countLine = stats && stats.historyCount > 1 ? ` Batch (${stats.historyCount} docs): ${stats.verifiedCount || 0} verified, ${stats.flaggedCount || 0} flagged.` : '';
+      return {
+        intent: 'smart_hr_report',
+        authorized: true,
+        reply: pickMsg(lang, `HR Report Summary: ${a.detectedType || 'Document'} is "${a.verdict || a.status}"${a.riskLevel ? ` (Risk: ${a.riskLevel})` : ''}${typeof a.confidence === 'number' ? ` at ${a.confidence}% confidence` : ''}.${reasons ? ` Findings: ${reasons}.` : ''}${countLine} ${formatRiskNextSteps(a, 'en')}`, `एचआर रिपोर्ट सारांश: ${a.detectedType || 'दस्तावेज़'} की स्थिति "${a.verdict || a.status}" है।${reasons ? ` मुख्य बिंदु: ${reasons}।` : ''} ${formatRiskNextSteps(a, 'hi')}`, `HR अहवाल सारांश: ${a.detectedType || 'दस्तऐवज'} स्थिती "${a.verdict || a.status}" आहे.${reasons ? ` मुख्य मुद्दे: ${reasons}.` : ''} ${formatRiskNextSteps(a, 'mr')}`)
+      };
+    }
+    if (stats && stats.historyCount > 0) {
+      return {
+        intent: 'smart_hr_report',
+        authorized: true,
+        reply: pickMsg(lang, `HR Session Summary: ${stats.historyCount} scan(s) completed (${stats.verifiedCount || 0} verified, ${stats.flaggedCount || 0} flagged, ${stats.reviewCount || 0} in review). Open Reports for item-level details.`, `एचआर सेशन सारांश: ${stats.historyCount} जांच पूरी हुईं (${stats.verifiedCount || 0} वेरिफाइड, ${stats.flaggedCount || 0} फ़्लैग्ड)।`, `HR सेशन सारांश: ${stats.historyCount} तपासण्या पूर्ण (${stats.verifiedCount || 0} सत्यापित, ${stats.flaggedCount || 0} फ्लॅग्ड).`)
+      };
+    }
+    return {
+      intent: 'smart_hr_report_empty',
+      authorized: true,
+      reply: pickMsg(lang, 'No active scan or report is loaded yet to summarize for HR. Scan a document in Smart Scan or Verify Document first.', 'सारांश बनाने के लिए अभी कोई सक्रिय स्कैन नहीं है। पहले स्मार्ट स्कैन या दस्तावेज़ सत्यापन में फ़ाइल जांचें।', 'सारांश तयार करण्यासाठी अद्याप कोणताही सक्रिय स्कॅन नाही. प्रथम स्मार्ट स्कॅन किंवा दस्तऐवज पडताळणीमध्ये फाइल तपासा.')
+    };
+  }
+
+  if (/(?:why\s+is\s+this\s+suspicious|suspicious|forgery|forged|tamper|fake|risk|flag|mismatch|inconsisten|confidence|rejection|next\s*step|what\s*should\s*i\s*do|analy[sz]e.*(?:doc|result|scan)|अस्वीकृत|संदिग्ध|नकली|छेड़छाड़|जोखिम|संशयास्पद|बनावट|धोका|पुढे\s*काय)/i.test(q)) {
+    if (a && (a.issueTitles?.length || a.whySummary?.length || a.status || a.hasFaceComparison)) {
+      const reasons = [...(a.issueTitles || []), ...(a.whySummary || [])].slice(0, 3).join('; ');
+      return {
+        intent: 'explain_active_finding',
+        authorized: true,
+        reply: pickMsg(lang, `Document & Risk Analysis: ${a.detectedType || 'Document'} status is "${a.verdict || a.status || 'Checked'}"${a.riskLevel ? ` (Risk: ${a.riskLevel})` : ''}${typeof a.confidence === 'number' ? ` (${a.confidence}% confidence)` : ''}. Findings: ${reasons || 'Review formatting and scan clarity.'} ${formatRiskNextSteps(a, 'en')} A flagged indicator prompts human review, not confirmed fraud.`, `दस्तावेज़ और जोखिम विश्लेषण: ${a.detectedType || 'दस्तावेज़'} की स्थिति "${a.verdict || a.status}" है। मुख्य बिंदु: ${reasons || 'फ़ॉर्मेट और स्पष्टता जांचें।'} ${formatRiskNextSteps(a, 'hi')}`, `दस्तऐवज व धोका विश्लेषण: ${a.detectedType || 'दस्तऐवज'} स्थिती "${a.verdict || a.status}" आहे. मुद्दे: ${reasons || 'रचना आणि स्पष्टता तपासा.'} ${formatRiskNextSteps(a, 'mr')}`)
+      };
+    }
+    return {
+      intent: 'explain_statuses',
+      authorized: true,
+      reply: pickMsg(lang, 'Verified means checked layout/format passed; Needs Review means unclear OCR or partial signals requiring human confirmation; Mismatch indicates format defects or tampering alerts, not a legal ruling.', 'क्रिवेक्स में Verified का मतलब जांच पास होना है, Needs Review का अर्थ मानव समीक्षा ज़रूरी होना है, और Mismatch फ़ॉर्मेट या छेड़छाड़ संकेत दिखाता है।', 'क्रिव्हेक्समध्ये Verified म्हणजे तपासणी यशस्वी, Needs Review म्हणजे मानवी पुनरावलोकन आवश्यक, आणि Mismatch म्हणजे रचनेतील किंवा छेडछाडीचा इशारा.')
+    };
+  }
+
   if (/(?:explain\s+(?:this\s+)?page|what\s+is\s+this\s+page|where\s+am\s+i|(?:ye|yeh)\s+page\s+kya|samjhao|page\s+samjha|page\s+samjava|यह\s*पेज|पेज\s*समझा|हे\s*पृष्ठ|पृष्ठ\s*समजा|मराठीत\s*समजा|हिंदी\s*में\s*समझा)/i.test(q)) {
-    const a = pageCtx.activeResultSummary;
     const hint = a && a.status ? ` (${a.verdict || a.status})` : '';
     return {
       intent: 'explain_page',
@@ -237,20 +305,11 @@ function buildKbReply(utterance, lang, pageCtx) {
     };
   }
 
-  if (/(?:why\s+is\s+this\s+suspicious|suspicious|flag|mismatch|confidence|rejection|अस्वीकृत|संदिग्ध|संशयास्पद)/i.test(q)) {
-    const a = pageCtx.activeResultSummary;
-    if (a && (a.issueTitles?.length || a.status)) {
-      const reasons = (a.issueTitles || a.whySummary || []).slice(0, 3).join('; ');
-      return {
-        intent: 'explain_active_finding',
-        authorized: true,
-        reply: pickMsg(lang, `Current ${a.detectedType || 'document'} status is "${a.verdict || a.status}". Findings: ${reasons || 'Review formatting and scan clarity.'} A flagged indicator prompts human review, not confirmed fraud.`, `मौजूदा दस्तावेज़ की स्थिति "${a.verdict || a.status}" है। मुख्य बिंदु: ${reasons || 'फ़ॉर्मेट और स्कैन की स्पष्टता जांचें।'} संदिग्ध संकेत केवल मानव समीक्षा के लिए हैं।`, `सध्याच्या दस्तऐवजाची स्थिती "${a.verdict || a.status}" आहे. मुद्दे: ${reasons || 'रचना आणि स्कॅनची स्पष्टता तपासा.'} संशयास्पद चिन्ह केवळ मानवी तपासणीसाठी असते.`)
-      };
-    }
+  if (/(?:guide\s*me|step\s*by\s*step|what\s*do\s*i\s*do|how\s*to\s*use|help\s*me\s*verify|start\s*check|मार्गदर्शन|कैसे\s*शुरू|पायरी|मदत\s*करा)/i.test(q)) {
     return {
-      intent: 'explain_statuses',
+      intent: 'interactive_guidance',
       authorized: true,
-      reply: pickMsg(lang, 'Verified means checked layout/format passed; Needs Review means unclear OCR or partial signals requiring human confirmation; Mismatch indicates format defects or tampering alerts, not a legal ruling.', 'क्रिवेक्स में Verified का मतलब जांच पास होना है, Needs Review का अर्थ मानव समीक्षा ज़रूरी होना है, और Mismatch फ़ॉर्मेट या छेड़छाड़ संकेत दिखाता है।', 'क्रिव्हेक्समध्ये Verified म्हणजे तपासणी यशस्वी, Needs Review म्हणजे मानवी पुनरावलोकन आवश्यक, आणि Mismatch म्हणजे रचनेतील किंवा छेडछाडीचा इशारा.')
+      reply: pickMsg(lang, `Step-by-step guide (${kb.label}): 1) Upload a sharp, glare-free ID or certificate in Smart Scan or Verify Document. 2) Review OCR fields and tamper alerts. 3) Run live Identity Check with liveness. 4) Ask me for a risk assessment or HR summary and download from Reports.`, `क्रमबद्ध मदद (${kb.labelHi}): 1) साफ़ दस्तावेज़ अपलोड करें। 2) OCR और छेड़छाड़ जांच देखें। 3) लाइव आइडेंटिटी चेक चलाएं। 4) मुझसे जोखिम या HR सारांश पूछें और रिपोर्ट डाउनलोड करें।`, `टप्प्याटप्प्याने मार्गदर्शन (${kb.labelMr}): १) स्पष्ट दस्तऐवज अपलोड करा. २) OCR आणि छेडछाड तपासणी पहा. ३) लाइव्ह ओळख पडताळणी करा. ४) धोका विश्लेषण किंवा HR सारांश विचारा आणि अहवाल डाउनलोड करा.`)
     };
   }
 
@@ -274,7 +333,7 @@ function buildKbReply(utterance, lang, pageCtx) {
   return {
     intent: 'general_help',
     authorized: true,
-    reply: pickMsg(lang, `I'm Crivi on ${kb.label}. You can ask me to explain this page, explain verification or DPDP rules, or say "Open Dashboard" / "Verify Document".`, `मैं क्रिवी हूँ (अभी आप ${kb.labelHi} पेज पर हैं)। आप मुझसे किसी भी पेज को हिंदी में समझाने, दस्तावेज़ जांचने या रिपोर्ट खोलने के लिए कह सकते हैं।`, `मी क्रिव्ही आहे (सध्या तुम्ही ${kb.labelMr} पृष्ठावर आहात). तुम्ही मला मराठीत कोणतेही पृष्ठ समजावून सांगायला, दस्तऐवज तपासायला किंवा अहवाल उघडायला सांगू शकता.`)
+    reply: pickMsg(lang, `I'm Crivi on ${kb.label}. Ask me to analyze suspicious documents & fraud risk, summarize reports for HR, guide you step by step, explain DPDP privacy, or open pages.`, `मैं क्रिवी हूँ (${kb.labelHi})। आप मुझसे दस्तावेज़ जोखिम विश्लेषण, HR रिपोर्ट सारांश, क्रमबद्ध मदद या DPDP नियम पूछ सकते हैं।`, `मी क्रिव्ही आहे (${kb.labelMr}). तुम्ही मला दस्तऐवज धोका विश्लेषण, HR अहवाल सारांश, पायरीनुसार मदत किंवा DPDP नियम विचारू शकता.`)
   };
 }
 
@@ -317,11 +376,20 @@ async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
   const models = [process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite', process.env.GEMINI_MODEL || 'gemini-4-hydrogen', 'gemini-3.8-flash'];
   const langName = lang === 'hi' ? 'natural conversational Hindi (Devanagari)' : lang === 'mr' ? 'natural conversational Marathi (Devanagari)' : 'natural conversational English';
   const kb = PAGE_KB[pageCtx.pageId] || PAGE_KB.dashboard;
+  const isDetailed = /(?:summar|hr\b|report|risk|forgery|tamper|analy[sz]e|guide\s*me|step\s*by\s*step|सारांश|अहवाल|जोखिम)/i.test(utterance);
   const sys = [
-    `You are Crivi AI inside Crivex, an AI document verification platform. Reply warmly in ${langName} (1-3 clear spoken sentences, no markdown bullets).`,
-    'Never invent verification records or declare anyone a criminal. Distinguish local optical checks from official government databases. For DPDP legal questions, note it is general info, not formal legal advice.',
+    `You are Crivi AI — the intelligent verification, risk-interpretation, and HR reporting assistant inside Crivex. Reply warmly in ${langName} (${isDetailed ? '2-4 clear spoken sentences' : '1-3 clear spoken sentences'}, no markdown bullets or asterisks).`,
+    'Interpret the real activeResultSummary and sessionStats provided: explain document anomalies & potential forgery indicators, assess fraud risk with concrete next steps, summarize verification reports for HR/orgs clearly, or guide users step by step.',
+    'Never invent verification records/scores or declare anyone a criminal. Distinguish suspicious signals & local optical checks from official government databases. For DPDP legal questions, note it is general info, not formal legal advice.',
     `Current page: ${kb.label} — ${kb.en}`
   ].join('\n');
+
+  const safeCtx = {
+    pageId: pageCtx.pageId,
+    selectedDocType: pageCtx.selectedDocType ? redactSensitiveText(pageCtx.selectedDocType, 40) : undefined,
+    activeResultSummary: pageCtx.activeResultSummary || null,
+    sessionStats: pageCtx.sessionStats || null
+  };
 
   for (const model of models) {
     const thinkingLevel = /flash-lite|3\.6-flash/i.test(model) ? 'minimal' : 'low';
@@ -332,9 +400,9 @@ async function callGeminiInteractions(utterance, lang, pageCtx, apiKey) {
         body: JSON.stringify({
           model,
           system_instruction: sys,
-          input: `Context: ${JSON.stringify({ pageId: pageCtx.pageId, activeResultSummary: pageCtx.activeResultSummary || null })}\nQuestion: ${utterance}`,
+          input: `Context (live workspace state): ${redactSensitiveText(JSON.stringify(safeCtx), 1400)}\nQuestion: ${utterance}`,
           store: false,
-          generation_config: { temperature: 0.25, thinking_level: thinkingLevel, max_output_tokens: 300 }
+          generation_config: { temperature: 0.25, thinking_level: thinkingLevel, max_output_tokens: isDetailed ? 420 : 300 }
         }),
         signal: AbortSignal.timeout(8000)
       });

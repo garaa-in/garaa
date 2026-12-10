@@ -63,9 +63,13 @@
 
   function runOfflineLocalFallback(utterance, lang, ctx) {
     const q = String(utterance || "").toLowerCase();
+    const active = ctx && ctx.activeResultSummary;
+    const stats = ctx && ctx.sessionStats;
     if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|बंद|थांब|झोप)/i.test(q)) {
       return { reply: pickLocalMsg(lang, "Going to sleep now.", "मैं अभी स्लीप मोड में जा रही हूँ।", "मी आता स्लीप मोडमध्ये जात आहे."), action: { type: "SLEEP" }, language: lang };
     }
+    const hasExplicitNav = /(?:^|\b)(?:open|go\s+to|navigate|launch|switch\s+to|take\s+me\s+to|खोलो|खोलिए|उघडा)\b/i.test(q);
+    const isAnalytical = /\?$|^(?:why|how|what|when|which|explain|summar|analy[sz]e|tell\s+me|guide\s+me|is\s+this)\b|\b(?:for\s+hr|risk|suspicious|forgery|tamper|summarize|summary|सारांश|क्यों|कैसे|समझा|समजाव)/i.test(q);
     const navMap = [
       [/dashboard|डैशबोर्ड|डॅशबोर्ड/i, "dashboard", "Opening Dashboard.", "डैशबोर्ड खोल रही हूँ।", "डॅशबोर्ड उघडत आहे."],
       [/verify\s*(?:a\s*)?document|वेरिफाई|तपासा/i, "verify", "Opening Verify Document.", "दस्तावेज़ सत्यापन पेज खोल रही हूँ।", "दस्तऐवज पडताळणी पृष्ठ उघडत आहे."],
@@ -76,35 +80,79 @@
       [/profile|प्रोफाइल|प्रोफाईल/i, "settings", "Opening Profile & Settings.", "प्रोफाइल खोल रही हूँ।", "प्रोफाईल उघडत आहे."],
       [/cyber/i, "cyberintel", "Opening Cyber Intelligence.", "साइबर इंटेलिजेंस खोल रही हूँ।", "सायबर इंटेलिजन्स उघडत आहे."]
     ];
-    for (const [rx, view, en, hi, mr] of navMap) {
-      if (rx.test(q)) return { reply: pickLocalMsg(lang, en, hi, mr), action: { type: "NAVIGATE", targetView: view }, language: lang };
+    if (!isAnalytical || hasExplicitNav) {
+      for (const [rx, view, en, hi, mr] of navMap) {
+        if (rx.test(q)) return { reply: pickLocalMsg(lang, en, hi, mr), action: { type: "NAVIGATE", targetView: view }, language: lang };
+      }
+      if (/go\s+back|वापस|मागे/i.test(q)) {
+        return { reply: pickLocalMsg(lang, "Going back.", "वापस जा रही हूँ।", "मागे जात आहे."), action: { type: "GO_BACK" }, language: lang };
+      }
     }
-    if (/go\s+back|वापस|मागे/i.test(q)) {
-      return { reply: pickLocalMsg(lang, "Going back.", "वापस जा रही हूँ।", "मागे जात आहे."), action: { type: "GO_BACK" }, language: lang };
+    if (/(?:summar[iy]|hr\b|human\s*resource|recruiter|employ|executiv|सारांश|एचआर|अहवाल\s*सारांश)/i.test(q)) {
+      if (active && (active.status || active.detectedType)) {
+        const reasons = [...(active.issueTitles || []), ...(active.whySummary || [])].slice(0, 2).join("; ");
+        return {
+          reply: pickLocalMsg(
+            lang,
+            `HR Report Summary: ${active.detectedType || "Document"} is ${active.verdict || active.status}${active.riskLevel ? ` (Risk: ${active.riskLevel})` : ""}${typeof active.confidence === "number" ? ` at ${active.confidence}% confidence` : ""}.${reasons ? ` Findings: ${reasons}.` : ""}${stats && stats.historyCount ? ` Session batch: ${stats.historyCount} scans (${stats.verifiedCount || 0} verified, ${stats.flaggedCount || 0} flagged).` : ""}`,
+            `एचआर रिपोर्ट सारांश: ${active.detectedType || "दस्तावेज़"} की स्थिति "${active.verdict || active.status}" है।${reasons ? ` मुख्य बिंदु: ${reasons}।` : ""}`,
+            `HR अहवाल सारांश: ${active.detectedType || "दस्तऐवज"} स्थिती "${active.verdict || active.status}" आहे.${reasons ? ` मुद्दे: ${reasons}.` : ""}`
+          ),
+          action: { type: "NONE" },
+          language: lang
+        };
+      }
+      if (stats && stats.historyCount > 0) {
+        return {
+          reply: pickLocalMsg(lang, `HR Session Summary: ${stats.historyCount} scan(s) completed (${stats.verifiedCount || 0} verified, ${stats.flaggedCount || 0} flagged).`, `एचआर सेशन सारांश: ${stats.historyCount} जांच पूरी हुईं (${stats.verifiedCount || 0} वेरिफाइड, ${stats.flaggedCount || 0} फ़्लैग्ड)।`, `HR सेशन सारांश: ${stats.historyCount} तपासण्या पूर्ण (${stats.verifiedCount || 0} सत्यापित, ${stats.flaggedCount || 0} फ्लॅग्ड).`),
+          action: { type: "NONE" },
+          language: lang
+        };
+      }
+      return {
+        reply: pickLocalMsg(lang, "No document scan is active yet to summarize for HR. Scan a document in Smart Scan or Verify Document first.", "सारांश के लिए अभी कोई सक्रिय स्कैन नहीं है। पहले दस्तावेज़ स्कैन करें।", "सारांशासाठी अद्याप कोणताही सक्रिय स्कॅन नाही. प्रथम दस्तऐवज स्कॅन करा."),
+        action: { type: "NONE" },
+        language: lang
+      };
     }
-    if (/(?:dpdp|privacy|consent|कानून|गोपनीयता|कायदा|संमती)/i.test(q)) {
+    if (/(?:suspicious|forgery|forged|tamper|fake|risk|flag|mismatch|inconsisten|next\s*step|analy[sz]e|संदिग्ध|नकली|छेड़छाड़|जोखिम|संशयास्पद|बनावट|धोका)/i.test(q)) {
+      if (active && (active.issueTitles?.length || active.whySummary?.length || active.status)) {
+        const reasons = [...(active.issueTitles || []), ...(active.whySummary || [])].slice(0, 3).join("; ");
+        return {
+          reply: pickLocalMsg(
+            lang,
+            `Risk & Document Analysis: ${active.detectedType || "Document"} is "${active.verdict || active.status}"${active.riskLevel ? ` (Risk: ${active.riskLevel})` : ""}. Findings: ${reasons || "Review formatting & clarity."} Next: verify original copy, run live Identity Check, and route flagged cases to human review.`,
+            `दस्तावेज़ व जोखिम विश्लेषण: ${active.detectedType || "दस्तावेज़"} की स्थिति "${active.verdict || active.status}" है। बिंदु: ${reasons || "फ़ॉर्मेट जांचें।"} अगला कदम: मूल दस्तावेज़ की पुष्टि और लाइव आइडेंटिटी चेक करें।`,
+            `दस्तऐवज व धोका विश्लेषण: ${active.detectedType || "दस्तऐवज"} स्थिती "${active.verdict || active.status}" आहे. मुद्दे: ${reasons || "रचना तपासा."} पुढे: मूळ दस्तऐवज व लाइव्ह ओळख तपासा.`
+          ),
+          action: { type: "NONE" },
+          language: lang
+        };
+      }
+    }
+    if (/(?:dpdp|privacy|consent|कानून|गोपनीयता|सहमति|कायदा|संमती)/i.test(q)) {
       return {
         reply: pickLocalMsg(lang, "General legal info (not legal advice): Under DPDP Act 2023, processing identity data requires clear notice and user consent. Crivex runs face checks locally in-browser.", "सामान्य कानूनी जानकारी (कानूनी सलाह नहीं): DPDP अधिनियम 2023 के तहत व्यक्तिगत डेटा के लिए स्पष्ट सूचना और सहमति आवश्यक है। क्रिवेक्स में फेस जांच ब्राउज़र में होती है।", "सामान्य कायदेशीर माहिती (कायदेशीर सल्ला नाही): DPDP कायदा २०२३ अंतर्गत वैयक्तिक माहितीसाठी स्पष्ट सूचना व संमती आवश्यक असते. क्रिव्हेक्समध्ये चेहरा जुळवणी ब्राउझरमध्ये होते."),
         action: { type: "NONE" },
         language: lang
       };
     }
-    if (/(?:how\s+does.*verification|ocr|upload|कैसे|कसे|kaise|kase)/i.test(q)) {
+    if (/(?:guide\s*me|step\s*by\s*step|how\s+does.*verification|ocr|upload|कैसे|कसे|kaise|kase)/i.test(q)) {
       return {
-        reply: pickLocalMsg(lang, "Crivex classifies your document in Smart Scan, reads text via OCR, checks official heading spelling and layout rules, and optionally matches your live face locally.", "क्रिवेक्स पहले दस्तावेज़ पहचानता है, OCR से टेक्स्ट पढ़ता है, सरकारी हेडिंग व लेआउट जांचता है और लाइव चेहरा मिलाता है।", "क्रिव्हेक्स प्रथम दस्तऐवज ओळखते, OCR ने मजकूर वाचते, सरकारी शीर्षक व रचना तपासते आणि लाइव्ह चेहरा जुळवून पाहते."),
+        reply: pickLocalMsg(lang, "Step-by-step: 1) Upload a sharp document in Smart Scan or Verify Document. 2) Review OCR fields, heading typography, and tamper checks. 3) Match live face + liveness in Identity Check. 4) Ask for an HR summary and export from Reports.", "क्रमबद्ध प्रक्रिया: 1) साफ़ दस्तावेज़ अपलोड करें। 2) OCR व हेडिंग जांच देखें। 3) लाइव आइडेंटिटी चेक करें। 4) मुझसे HR सारांश पूछें और रिपोर्ट डाउनलोड करें।", "टप्प्याटप्प्याने प्रक्रिया: १) स्पष्ट दस्तऐवज अपलोड करा. २) OCR व रचना तपासा. ३) लाइव्ह ओळख पडताळणी करा. ४) HR सारांश विचारा आणि अहवाल डाउनलोड करा."),
         action: { type: "NONE" },
         language: lang
       };
     }
     if (/(?:explain|समझा|समजाव|ye\s+page|ha\s+page|what\s+is\s+this)/i.test(q)) {
       return {
-        reply: pickLocalMsg(lang, `You are on ${ctx.pageTitle || ctx.pageId}. Ask me to verify a document, inspect results, or open reports.`, `आप अभी ${ctx.pageTitle || ctx.pageId} पेज पर हैं। आप मुझसे दस्तावेज़ जांचने, परिणाम समझने या रिपोर्ट खोलने के लिए कह सकते हैं।`, `तुम्ही सध्या ${ctx.pageTitle || ctx.pageId} पृष्ठावर आहात. तुम्ही मला दस्तऐवज तपासायला, निकाल समजून घ्यायला किंवा अहवाल उघडायला सांगू शकता.`),
+        reply: pickLocalMsg(lang, `You are on ${ctx.pageTitle || ctx.pageId}. Ask me to analyze risks, summarize reports for HR, or guide verification.`, `आप अभी ${ctx.pageTitle || ctx.pageId} पेज पर हैं। आप मुझसे दस्तावेज़ का जोखिम समझने, HR सारांश पाने या रिपोर्ट खोलने के लिए कह सकते हैं।`, `तुम्ही सध्या ${ctx.pageTitle || ctx.pageId} पृष्ठावर आहात. तुम्ही मला धोका विश्लेषण, HR सारांश किंवा दस्तऐवज पडताळणीबद्दल विचारू शकता.`),
         action: { type: "NONE" },
         language: lang
       };
     }
     return {
-      reply: pickLocalMsg(lang, `I'm Crivi on ${ctx.pageTitle || ctx.pageId}. Ask me to open Dashboard, Verify Document, Identity Check, Reports, or explain verification & DPDP privacy.`, `मैं क्रिवी हूँ (${ctx.pageTitle || ctx.pageId})। आप मुझसे डैशबोर्ड, दस्तावेज़ सत्यापन, आइडेंटिटी चेक या रिपोर्ट खोलने, या DPDP नियम समझाने को कह सकते हैं।`, `मी क्रिव्ही आहे (${ctx.pageTitle || ctx.pageId}). तुम्ही मला डॅशबोर्ड, दस्तऐवज पडताळणी, ओळख तपासणी किंवा अहवाल उघडण्यास किंवा DPDP नियम समजावून सांगण्यास सांगू शकता.`),
+      reply: pickLocalMsg(lang, `I'm Crivi on ${ctx.pageTitle || ctx.pageId}. Ask me to analyze suspicious documents, assess fraud risk, summarize reports for HR, or explain DPDP privacy.`, `मैं क्रिवी हूँ (${ctx.pageTitle || ctx.pageId})। आप मुझसे दस्तावेज़ विश्लेषण, जोखिम समीक्षा, HR सारांश या DPDP नियम पूछ सकते हैं।`, `मी क्रिव्ही आहे (${ctx.pageTitle || ctx.pageId}). तुम्ही मला दस्तऐवज विश्लेषण, धोका मूल्यांकन, HR सारांश किंवा DPDP नियम विचारू शकता.`),
       action: { type: "NONE" },
       language: lang
     };
@@ -618,6 +666,10 @@
           language: lang
         };
       }
+      const hasExplicitNavVerb = /(?:^|\b)(?:open|go\s+to|navigate|launch|switch\s+to|take\s+me\s+to|खोलो|खोलिए|उघडा|यावर\s*जा)\b/i.test(q);
+      const isAnalyticalQuestion = /\?$|^(?:why|how|what|when|which|explain|summar|analy[sz]e|tell\s+me|guide\s+me|can\s+you\s+explain|is\s+this)\b|\b(?:for\s+hr|risk\s+(?:level|score|assessment)|suspicious|forgery|tamper|why\s+did|how\s+does|meaning\s+of|summarize|summary|सारांश|क्यों|कैसे|समझा|समजाव)/i.test(q);
+      if (isAnalyticalQuestion && !hasExplicitNavVerb) return null;
+
       const fastNav = [
         [/(?:open|show|go\s+to|launch|start)?\s*(?:garaa\s*)?(?:cyber\s*)?shield\b|गारा\s*शील्ड|शील्ड/i, "shield", "Opening Garaa Shield.", "गारा शील्ड खोल रही हूँ।", "गारा शील्ड उघडत आहे."],
         [/(?:open|show|go\s+to)\s+(?:my\s+)?dashboard|डैशबोर्ड|डॅशबोर्ड/i, "dashboard", "Opening Dashboard.", "डैशबोर्ड खोल रही हूँ।", "डॅशबोर्ड उघडत आहे."],
@@ -867,28 +919,29 @@
       const dotClass = ["listening", "processing", "speaking", "error"].includes(this.state) ? this.state : "";
 
       const uiLang = detectLangQuick("", this.language);
+      const hasActiveScan = Boolean(this.getPageContext()?.activeResultSummary);
       const welcomeCopy =
         uiLang === "hi"
           ? {
               title: "मैं आपकी क्या मदद कर सकती हूँ?",
-              sub: "दस्तावेज़ जांच, किसी भी पेज को हिंदी में समझने या 'Hey Crivi' बोलकर बात करने के लिए पूछें।",
-              p1: ["यह पेज हिंदी में समझाओ", "यह पेज हिंदी में समझाओ"],
-              p2: ["डॉक्यूमेंट वेरिफिकेशन कैसे काम करता है?", "डॉक्यूमेंट वेरिफिकेशन कैसे काम करता है?"],
-              p3: ["DPDP गोपनीयता और सहमति नियम क्या हैं?", "DPDP गोपनीयता नियम समझाओ"]
+              sub: "दस्तावेज़ जोखिम विश्लेषण, HR रिपोर्ट सारांश, क्रमबद्ध मार्गदर्शन या 'Hey Crivi' बोलकर पूछें।",
+              p1: [hasActiveScan ? "इस स्कैन का जोखिम और संदिग्ध बिंदु समझाओ" : "यह पेज हिंदी में समझाओ", hasActiveScan ? "इस दस्तावेज़ के संदिग्ध बिंदु, जोखिम स्तर और अगला कदम हिंदी में समझाओ" : "यह पेज हिंदी में समझाओ"],
+              p2: ["HR टीम के लिए वेरिफिकेशन रिपोर्ट सारांश दें", "HR टीम के लिए रिपोर्ट सारांश दें"],
+              p3: ["क्रमबद्ध मदद और DPDP गोपनीयता नियम बताएं", "DPDP गोपनीयता और सत्यापन कदम बताओ"]
             }
           : uiLang === "mr"
             ? {
                 title: "मी तुम्हाला कशी मदत करू शकते?",
-                sub: "दस्तऐवज पडताळणी, कोणतेही पृष्ठ मराठीत समजून घेण्यासाठी किंवा 'Hey Crivi' म्हणून विचारा.",
-                p1: ["हे पृष्ठ मराठीत समजावून सांगा", "हे पृष्ठ मराठीत समजावून सांगा"],
-                p2: ["दस्तऐवज पडताळणी कशी काम करते?", "दस्तऐवज पडताळणी कशी काम करते?"],
+                sub: "दस्तऐवज धोका विश्लेषण, HR अहवाल सारांश, पायरीनुसार मदत किंवा 'Hey Crivi' म्हणून विचारा.",
+                p1: [hasActiveScan ? "या स्कॅनचा धोका व संशयास्पद मुद्दे समजावून सांगा" : "हे पृष्ठ मराठीत समजावून सांगा", hasActiveScan ? "हा दस्तऐवज संशयास्पद का आहे आणि पुढे काय करावे?" : "हे पृष्ठ मराठीत समजावून सांगा"],
+                p2: ["HR टीमसाठी पडताळणी अहवाल सारांश द्या", "HR साठी अहवाल सारांश द्या"],
                 p3: ["DPDP गोपनीयता व संमती नियम काय आहेत?", "DPDP गोपनीयता नियम सांगा"]
               }
             : {
                 title: "How can I help with Crivex?",
-                sub: 'Ask about verifications, navigate pages, or say "Hey Crivi" in English, Hindi, or Marathi.',
-                p1: ["Explain this current page", "Explain this page"],
-                p2: ["How does document verification work?", "How does document verification work?"],
+                sub: 'Analyze documents, interpret fraud risk, generate HR summaries, or say "Hey Crivi".',
+                p1: [hasActiveScan ? "Analyze current result & fraud risk" : "Explain this page & guide me step by step", hasActiveScan ? "Analyze this result, explain why it is flagged, and tell me the fraud risk & next steps" : "Explain this page and guide me step by step"],
+                p2: ["Summarize verification report for HR team", "Summarize verification report for HR"],
                 p3: ["Explain DPDP consent & privacy rules", "Explain DPDP privacy rules"]
               };
 

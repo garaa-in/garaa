@@ -43,8 +43,10 @@ export const criviPageContextSchema = z.object({
       verdict: z.string().max(60).optional(),
       detectedType: z.string().max(60).optional(),
       confidence: z.number().min(0).max(100).nullable().optional(),
+      riskLevel: z.string().max(30).optional(),
       issueTitles: z.array(z.string().max(120)).max(6).optional(),
       whySummary: z.array(z.string().max(220)).max(4).optional(),
+      recommendation: z.string().max(260).optional(),
       unverifiedDbNotice: z.string().max(180).optional(),
       hasFaceComparison: z.boolean().optional(),
       faceVerdict: z.string().max(40).optional(),
@@ -57,7 +59,19 @@ export const criviPageContextSchema = z.object({
       historyCount: z.number().int().min(0).max(500).optional(),
       verifiedCount: z.number().int().min(0).max(500).optional(),
       flaggedCount: z.number().int().min(0).max(500).optional(),
-      reviewCount: z.number().int().min(0).max(500).optional()
+      reviewCount: z.number().int().min(0).max(500).optional(),
+      recentItems: z
+        .array(
+          z.object({
+            docType: z.string().max(60).optional(),
+            status: z.string().max(30).optional(),
+            riskLevel: z.string().max(20).optional(),
+            issue: z.string().max(120).optional(),
+            confidence: z.number().min(0).max(100).nullable().optional()
+          })
+        )
+        .max(6)
+        .optional()
     })
     .optional(),
   siteLanguage: z.string().max(16).optional(),
@@ -149,8 +163,10 @@ export function sanitizePageContextForAi(ctx: z.infer<typeof criviPageContextSch
           verdict: redactSensitiveText(ctx.activeResultSummary.verdict || '', 50),
           detectedType: redactSensitiveText(ctx.activeResultSummary.detectedType || '', 50),
           confidence: ctx.activeResultSummary.confidence ?? null,
+          riskLevel: redactSensitiveText(ctx.activeResultSummary.riskLevel || '', 24) || undefined,
           issueTitles: (ctx.activeResultSummary.issueTitles || []).map((t) => redactSensitiveText(t, 100)),
           whySummary: (ctx.activeResultSummary.whySummary || []).map((w) => redactSensitiveText(w, 180)),
+          recommendation: redactSensitiveText(ctx.activeResultSummary.recommendation || '', 240) || undefined,
           unverifiedDbNotice: redactSensitiveText(ctx.activeResultSummary.unverifiedDbNotice || '', 150),
           hasFaceComparison: Boolean(ctx.activeResultSummary.hasFaceComparison),
           faceVerdict: redactSensitiveText(ctx.activeResultSummary.faceVerdict || '', 30),
@@ -158,7 +174,21 @@ export function sanitizePageContextForAi(ctx: z.infer<typeof criviPageContextSch
           livenessOk: ctx.activeResultSummary.livenessOk ?? null
         }
       : undefined,
-    sessionStats: ctx.sessionStats,
+    sessionStats: ctx.sessionStats
+      ? {
+          historyCount: ctx.sessionStats.historyCount,
+          verifiedCount: ctx.sessionStats.verifiedCount,
+          flaggedCount: ctx.sessionStats.flaggedCount,
+          reviewCount: ctx.sessionStats.reviewCount,
+          recentItems: (ctx.sessionStats.recentItems || []).slice(0, 5).map((item) => ({
+            docType: redactSensitiveText(item.docType || '', 50) || undefined,
+            status: redactSensitiveText(item.status || '', 24) || undefined,
+            riskLevel: redactSensitiveText(item.riskLevel || '', 20) || undefined,
+            issue: redactSensitiveText(item.issue || '', 100) || undefined,
+            confidence: item.confidence ?? null
+          }))
+        }
+      : undefined,
     siteLanguage: redactSensitiveText(ctx.siteLanguage || '', 16) || undefined
   };
 }

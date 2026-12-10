@@ -461,6 +461,21 @@
               documentName: identityDocument?.fileName || documentTypeId || "Uploaded ID",
               checkedAt: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
             };
+            try {
+              const prev = window.__crivexLastResultSummary || {};
+              window.__crivexLastResultSummary = {
+                ...prev,
+                status: prev.status || "FAILED",
+                verdict: prev.verdict || "MISMATCH",
+                detectedType: prev.detectedType || (documentTypeId ? `${documentTypeId.toUpperCase()} ID` : "Identity Check"),
+                riskLevel: "HIGH",
+                issueTitles: Array.from(new Set([...(prev.issueTitles || []), "Live anti-spoof liveness check failed"])).slice(0, 6),
+                hasFaceComparison: true,
+                faceVerdict: failResult.verdict,
+                faceSimilarity: null,
+                livenessOk: false,
+              };
+            } catch {}
             setResult(failResult);
             return;
           }
@@ -489,6 +504,24 @@
             documentName: identityDocument?.fileName || documentTypeId || "Uploaded ID",
             checkedAt: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
           };
+          try {
+            const prev = window.__crivexLastResultSummary || {};
+            const isFaceBad = verdict === "Mismatch";
+            window.__crivexLastResultSummary = {
+              ...prev,
+              status: prev.status || (verdict === "Match" ? "VERIFIED" : isFaceBad ? "FAILED" : "NEEDS_REVIEW"),
+              verdict: prev.verdict || verdict.toUpperCase(),
+              detectedType: prev.detectedType || (documentTypeId ? `${documentTypeId.toUpperCase()} ID` : "Identity Check"),
+              riskLevel: prev.riskLevel || (isFaceBad ? "HIGH" : verdict === "Match" ? "LOW" : "MEDIUM"),
+              issueTitles: isFaceBad
+                ? Array.from(new Set([...(prev.issueTitles || []), "Live face does not match ID portrait"])).slice(0, 6)
+                : prev.issueTitles || [],
+              hasFaceComparison: true,
+              faceVerdict: verdict,
+              faceSimilarity: similarity,
+              livenessOk: true,
+            };
+          } catch {}
           setResult(finalResult);
         } catch (error) {
           if (request === generation.current) {
