@@ -4,6 +4,10 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/api/v1/crivi/:path*",
+      "destination": "/api/crivi?route=:path*"
+    },
+    {
       "source": "/api/v1/(.*)",
       "destination": "https://garaa-identity-staging.onrender.com/api/v1/$1"
     },

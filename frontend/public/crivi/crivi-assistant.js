@@ -36,10 +36,15 @@
   }
 
   function detectLangQuick(text, choice) {
+    const clean = String(text || "");
+    if (/\bmarathi\b|(?:मराठीत|मराठी\s*मध्ये|मराठी)/i.test(clean)) return "mr";
+    if (/\b(?:hindi|hindee|hinglish)\b|(?:हिंदी|हिन्दी)/i.test(clean)) return "hi";
     if (choice === "en" || choice === "hi" || choice === "mr") return choice;
-    if (/[\u0900-\u097F]/.test(text || "")) {
-      return /(माझ[ाेीय]|तुम्ही|दस्तऐवज|तपासा|अहवाल|ओळख|मागे|काय|कसे|आहे|मदत)/.test(text) ? "mr" : "hi";
+    if (/[\u0900-\u097F]/.test(clean)) {
+      return /(माझ[ाेीय]|तुम्ही|दस्तऐवज|तपासा|अहवाल|ओळख|मागे|काय|कसे|आहे|मदत|डॅशबोर्ड|उघडा|पडताळणी|समजाव[ूा])/.test(clean) ? "mr" : "hi";
     }
+    if (/\b(?:kase|kasa|kay|majha|samjava|sanga|dakhva|madhe)\b/i.test(clean)) return "mr";
+    if (/\b(?:samjhao|batao|kaise|kya|mera|mein|kholo|hai)\b/i.test(clean)) return "hi";
     try {
       const siteLang = localStorage.getItem("garaa-language");
       if (siteLang === "hi" || siteLang === "mr") return siteLang;
@@ -47,32 +52,56 @@
     return "en";
   }
 
+  function pickLocalMsg(lang, en, hi, mr) {
+    if (lang === "hi") return hi;
+    if (lang === "mr") return mr;
+    return en;
+  }
+
   function runOfflineLocalFallback(utterance, lang, ctx) {
     const q = String(utterance || "").toLowerCase();
-    if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|बंद|थांब)/i.test(q)) {
-      return { reply: "Going to sleep now.", action: { type: "SLEEP" }, language: lang };
+    if (/(?:stop\s+crivi|go\s+to\s+sleep|close\s+assistant|बंद|थांब|झोप)/i.test(q)) {
+      return { reply: pickLocalMsg(lang, "Going to sleep now.", "मैं अभी स्लीप मोड में जा रही हूँ।", "मी आता स्लीप मोडमध्ये जात आहे."), action: { type: "SLEEP" }, language: lang };
     }
     const navMap = [
-      [/dashboard|डैशबोर्ड|डॅशबोर्ड/i, "dashboard", "Opening Dashboard."],
-      [/verify\s*(?:a\s*)?document|वेरिफाई|तपासा/i, "verify", "Opening Verify Document."],
-      [/smart\s*scan|स्मार्ट/i, "smartscan", "Opening Smart Scan."],
-      [/identity|face|ओळख|चेहरा/i, "identity", "Opening Identity Check."],
-      [/history|हिस्ट्री|इतिहास/i, "history", "Opening Verification History."],
-      [/report|रिपोर्ट|अहवाल/i, "reports", "Opening Reports."],
-      [/profile|प्रोफाइल/i, "settings", "Opening Profile & Settings."],
-      [/cyber/i, "cyberintel", "Opening Cyber Intelligence."]
+      [/dashboard|डैशबोर्ड|डॅशबोर्ड/i, "dashboard", "Opening Dashboard.", "डैशबोर्ड खोल रही हूँ।", "डॅशबोर्ड उघडत आहे."],
+      [/verify\s*(?:a\s*)?document|वेरिफाई|तपासा/i, "verify", "Opening Verify Document.", "दस्तावेज़ सत्यापन पेज खोल रही हूँ।", "दस्तऐवज पडताळणी पृष्ठ उघडत आहे."],
+      [/smart\s*scan|स्मार्ट/i, "smartscan", "Opening Smart Scan.", "स्मार्ट स्कैन खोल रही हूँ।", "स्मार्ट स्कॅन उघडत आहे."],
+      [/identity|face|ओळख|चेहरा/i, "identity", "Opening Identity Check.", "आइडेंटिटी चेक खोल रही हूँ।", "ओळख पडताळणी उघडत आहे."],
+      [/history|हिस्ट्री|इतिहास/i, "history", "Opening Verification History.", "वेरिफिकेशन हिस्ट्री खोल रही हूँ।", "पडताळणी इतिहास उघडत आहे."],
+      [/report|रिपोर्ट|अहवाल/i, "reports", "Opening Reports.", "रिपोर्ट्स पेज खोल रही हूँ।", "अहवाल पृष्ठ उघडत आहे."],
+      [/profile|प्रोफाइल|प्रोफाईल/i, "settings", "Opening Profile & Settings.", "प्रोफाइल खोल रही हूँ।", "प्रोफाईल उघडत आहे."],
+      [/cyber/i, "cyberintel", "Opening Cyber Intelligence.", "साइबर इंटेलिजेंस खोल रही हूँ।", "सायबर इंटेलिजन्स उघडत आहे."]
     ];
-    for (const [rx, view, reply] of navMap) {
-      if (rx.test(q)) return { reply, action: { type: "NAVIGATE", targetView: view }, language: lang };
+    for (const [rx, view, en, hi, mr] of navMap) {
+      if (rx.test(q)) return { reply: pickLocalMsg(lang, en, hi, mr), action: { type: "NAVIGATE", targetView: view }, language: lang };
     }
-    if (/explain\s+this\s+page/i.test(q)) {
-      return { reply: `You are viewing ${ctx.pageTitle || ctx.pageId}. Ask me to verify a document, inspect results, or open reports.`, action: { type: "NONE" }, language: lang };
+    if (/go\s+back|वापस|मागे/i.test(q)) {
+      return { reply: pickLocalMsg(lang, "Going back.", "वापस जा रही हूँ।", "मागे जात आहे."), action: { type: "GO_BACK" }, language: lang };
     }
-    if (/go\s+back/i.test(q)) {
-      return { reply: "Going back.", action: { type: "GO_BACK" }, language: lang };
+    if (/(?:dpdp|privacy|consent|कानून|गोपनीयता|कायदा|संमती)/i.test(q)) {
+      return {
+        reply: pickLocalMsg(lang, "General legal info (not legal advice): Under DPDP Act 2023, processing identity data requires clear notice and user consent. Crivex runs face checks locally in-browser.", "सामान्य कानूनी जानकारी (कानूनी सलाह नहीं): DPDP अधिनियम 2023 के तहत व्यक्तिगत डेटा के लिए स्पष्ट सूचना और सहमति आवश्यक है। क्रिवेक्स में फेस जांच ब्राउज़र में होती है।", "सामान्य कायदेशीर माहिती (कायदेशीर सल्ला नाही): DPDP कायदा २०२३ अंतर्गत वैयक्तिक माहितीसाठी स्पष्ट सूचना व संमती आवश्यक असते. क्रिव्हेक्समध्ये चेहरा जुळवणी ब्राउझरमध्ये होते."),
+        action: { type: "NONE" },
+        language: lang
+      };
+    }
+    if (/(?:how\s+does.*verification|ocr|upload|कैसे|कसे|kaise|kase)/i.test(q)) {
+      return {
+        reply: pickLocalMsg(lang, "Crivex classifies your document in Smart Scan, reads text via OCR, checks official heading spelling and layout rules, and optionally matches your live face locally.", "क्रिवेक्स पहले दस्तावेज़ पहचानता है, OCR से टेक्स्ट पढ़ता है, सरकारी हेडिंग व लेआउट जांचता है और लाइव चेहरा मिलाता है।", "क्रिव्हेक्स प्रथम दस्तऐवज ओळखते, OCR ने मजकूर वाचते, सरकारी शीर्षक व रचना तपासते आणि लाइव्ह चेहरा जुळवून पाहते."),
+        action: { type: "NONE" },
+        language: lang
+      };
+    }
+    if (/(?:explain|समझा|समजाव|ye\s+page|ha\s+page|what\s+is\s+this)/i.test(q)) {
+      return {
+        reply: pickLocalMsg(lang, `You are on ${ctx.pageTitle || ctx.pageId}. Ask me to verify a document, inspect results, or open reports.`, `आप अभी ${ctx.pageTitle || ctx.pageId} पेज पर हैं। आप मुझसे दस्तावेज़ जांचने, परिणाम समझने या रिपोर्ट खोलने के लिए कह सकते हैं।`, `तुम्ही सध्या ${ctx.pageTitle || ctx.pageId} पृष्ठावर आहात. तुम्ही मला दस्तऐवज तपासायला, निकाल समजून घ्यायला किंवा अहवाल उघडायला सांगू शकता.`),
+        action: { type: "NONE" },
+        language: lang
+      };
     }
     return {
-      reply: "I'm currently in offline mode — navigation works locally, and AI answers will resume when the backend server reconnects.",
+      reply: pickLocalMsg(lang, `I'm Crivi on ${ctx.pageTitle || ctx.pageId}. Ask me to open Dashboard, Verify Document, Identity Check, Reports, or explain verification & DPDP privacy.`, `मैं क्रिवी हूँ (${ctx.pageTitle || ctx.pageId})। आप मुझसे डैशबोर्ड, दस्तावेज़ सत्यापन, आइडेंटिटी चेक या रिपोर्ट खोलने, या DPDP नियम समझाने को कह सकते हैं।`, `मी क्रिव्ही आहे (${ctx.pageTitle || ctx.pageId}). तुम्ही मला डॅशबोर्ड, दस्तऐवज पडताळणी, ओळख तपासणी किंवा अहवाल उघडण्यास किंवा DPDP नियम समजावून सांगण्यास सांगू शकता.`),
       action: { type: "NONE" },
       language: lang
     };
