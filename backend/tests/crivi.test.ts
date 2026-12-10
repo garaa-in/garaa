@@ -497,4 +497,18 @@ describe('Crivi AI Security, RBAC, Multilingual & Verification Suite', () => {
     expect(hiGuide.body.data.language).toBe('hi');
     expect(hiGuide.body.data.action.type).toBe('NONE');
   });
+
+  it('16. Explains Garaa Shield accurately when user is on pageId "shield" without falling back to Dashboard', async () => {
+    const res = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'Explain this page',
+        sessionId: 'sess_shield_001',
+        language: 'en',
+        pageContext: { pageId: 'shield', pageTitle: 'Garaa Shield', inWorkspace: true }
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.data.reply).toContain('Garaa Shield');
+    expect(res.body.data.reply).not.toContain('You are on Dashboard');
+  });
 });

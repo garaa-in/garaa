@@ -103,6 +103,14 @@ const PAGE_KB = {
     en: 'Controls operator profile details, light/dark workspace appearance, and privacy posture.',
     hi: 'यहाँ से आप अपनी ऑपरेटर प्रोफ़ाइल, लाइट या डार्क थीम और गोपनीयता सेटिंग्स बदल सकते हैं।',
     mr: 'येथून तुम्ही ऑपरेटर प्रोफाईल, लाइट किंवा डार्क थीम आणि गोपनीयता सेटिंग्ज बदलू शकता.'
+  },
+  shield: {
+    label: 'Garaa Shield',
+    labelHi: 'गारा शील्ड',
+    labelMr: 'गारा शील्ड',
+    en: 'Garaa Shield provides real-time cybersecurity monitoring, API security telemetry, attack reconstruction, incident triage, threat intelligence, and audit logging.',
+    hi: 'गारा शील्ड रीयल-टाइम साइबर सुरक्षा निगरानी, एपीआई सुरक्षा टेलीमेट्री, हमले के पुनर्निर्माण, घटना समीक्षा और ऑडिट लॉग प्रदान करता है।',
+    mr: 'गारा शील्ड रिअल-टाइम सायबर सुरक्षा देखरेख, API सुरक्षा टेलीमेट्री, हल्ल्यांचे विश्लेषण, घटना व्यवस्थापन आणि ऑडिट लॉग प्रदान करते.'
   }
 };
 

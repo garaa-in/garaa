@@ -13,14 +13,14 @@
     if (document.querySelector(`link[href^="${href}"]`)) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = `${href}?v=crivi-9`;
+    link.href = `${href}?v=crivi-10`;
     document.head.appendChild(link);
   }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = `${src}?v=crivi-9`;
+      s.src = `${src}?v=crivi-10`;
       s.defer = true;
       s.onload = () => resolve();
       s.onerror = () => reject(new Error("Failed to load " + src));
