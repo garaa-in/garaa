@@ -179,17 +179,36 @@
       }
     }
 
-    async enableVoiceAssistant(autoListenCommand = false) {
+    releaseVisualizerMicLock() {
+      if (this.visualizer) this.visualizer.detachStream();
+      if (this.micStream) {
+        try {
+          this.micStream.getTracks().forEach((t) => t.stop());
+        } catch {}
+        this.micStream = null;
+      }
+    }
+
+    async enableVoiceAssistant(autoListenCommand = true) {
       this.panelOpen = true;
       this.errorMessage = "";
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        // Fallback cleanly if SpeechRecognition works directly without getUserMedia stream
+        if (this.stt.isSupported()) {
+          this.voiceEnabled = true;
+          this.continuousWake = true;
+          this.captureSpokenCommand();
+          return;
+        }
         this.voiceEnabled = false;
         this.errorMessage = "Microphone access is unavailable in this browser. Type your question below.";
         this.setState("error");
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
         this.micStream = stream;
         this.voiceEnabled = true;
         this.continuousWake = true;
@@ -229,6 +248,8 @@
             this.errorMessage = "Microphone permission was revoked. Re-enable or type below.";
             this.stopMicResources(true);
             this.setState("error");
+          } else if (code === "AUDIO_CAPTURE") {
+            this.releaseVisualizerMicLock();
           }
         }
       });
@@ -267,19 +288,22 @@
         return;
       }
       if (!this.stt.isSupported()) {
-        this.errorMessage = "Speech recognition is unsupported in this browser. Type your message below.";
+        this.errorMessage = "Live speech recognition requires Chrome/Edge. Please type your message below.";
         this.setState("error");
         return;
       }
       this.tts.stop();
       this.panelOpen = true;
       this.errorMessage = "";
-      this.transcript = "Listening…";
+      this.transcript = "Listening… speak now";
       this.setState("listening");
 
       this.stt.captureCommand({
         langCode: sttLocaleFor(this.language),
         isEchoLocked: () => this.tts.isEchoLocked(),
+        onMicContention: () => {
+          this.releaseVisualizerMicLock();
+        },
         onInterim: (interim) => {
           this.transcript = interim;
           const el = this.rootEl?.querySelector(".crivi-msg-user.is-interim");
@@ -294,11 +318,15 @@
           if (code === "MIC_DENIED") {
             this.errorMessage = "Microphone permission denied. Type your request below or allow mic access.";
             this.setState("error");
+          } else if (code === "NETWORK_ERROR") {
+            this.errorMessage = "Browser speech service unreachable. Check connection or type below.";
+            this.setState("error");
           } else if (code === "NO_SPEECH" || code === "COMMAND_TIMEOUT") {
             if (this.continuousWake) this.startWakeWordListening();
             this.setState("idle");
           } else {
-            this.errorMessage = "Voice capture interrupted. Tap mic or type below.";
+            this.errorMessage = "Could not hear voice clearly. Tap the mic and try again, or type below.";
+            if (this.continuousWake) this.startWakeWordListening();
             this.setState("error");
           }
         }
@@ -306,11 +334,13 @@
     }
 
     getPageContext() {
+      let siteLanguage = "en";
+      try { siteLanguage = localStorage.getItem("garaa-language") || "en"; } catch {}
       const bridge = window.CrivexAssistantBridge;
       if (bridge && typeof bridge.getContext === "function") {
-        return bridge.getContext();
+        return { ...bridge.getContext(), siteLanguage };
       }
-      return { pageId: "dashboard", pageTitle: document.title || "Crivex", inWorkspace: true };
+      return { pageId: "dashboard", pageTitle: document.title || "Crivex", inWorkspace: true, siteLanguage };
     }
 
     executeAllowlistedAction(action) {
@@ -454,17 +484,43 @@
 
       const dotClass = ["listening", "processing", "speaking", "error"].includes(this.state) ? this.state : "";
 
+      const uiLang = detectLangQuick("", this.language);
+      const welcomeCopy =
+        uiLang === "hi"
+          ? {
+              title: "मैं आपकी क्या मदद कर सकती हूँ?",
+              sub: "दस्तावेज़ जांच, किसी भी पेज को हिंदी में समझने या 'Hey Crivi' बोलकर बात करने के लिए पूछें।",
+              p1: ["यह पेज हिंदी में समझाओ", "यह पेज हिंदी में समझाओ"],
+              p2: ["डॉक्यूमेंट वेरिफिकेशन कैसे काम करता है?", "डॉक्यूमेंट वेरिफिकेशन कैसे काम करता है?"],
+              p3: ["DPDP गोपनीयता और सहमति नियम क्या हैं?", "DPDP गोपनीयता नियम समझाओ"]
+            }
+          : uiLang === "mr"
+            ? {
+                title: "मी तुम्हाला कशी मदत करू शकते?",
+                sub: "दस्तऐवज पडताळणी, कोणतेही पृष्ठ मराठीत समजून घेण्यासाठी किंवा 'Hey Crivi' म्हणून विचारा.",
+                p1: ["हे पृष्ठ मराठीत समजावून सांगा", "हे पृष्ठ मराठीत समजावून सांगा"],
+                p2: ["दस्तऐवज पडताळणी कशी काम करते?", "दस्तऐवज पडताळणी कशी काम करते?"],
+                p3: ["DPDP गोपनीयता व संमती नियम काय आहेत?", "DPDP गोपनीयता नियम सांगा"]
+              }
+            : {
+                title: "How can I help with Crivex?",
+                sub: 'Ask about verifications, navigate pages, or say "Hey Crivi" in English, Hindi, or Marathi.',
+                p1: ["Explain this current page", "Explain this page"],
+                p2: ["How does document verification work?", "How does document verification work?"],
+                p3: ["Explain DPDP consent & privacy rules", "Explain DPDP privacy rules"]
+              };
+
       const threadHtml =
         this.messages.length === 0 && !this.transcript && this.state !== "processing"
           ? `
           <div class="crivi-empty-welcome">
             <img src="/crivi-mascot.png" alt="Crivi AI" />
-            <div class="crivi-empty-title">How can I help with Crivex?</div>
-            <div class="crivi-empty-sub">Ask about verifications, navigate pages, or say "Hey Crivi" anytime.</div>
+            <div class="crivi-empty-title">${this.escapeHtml(welcomeCopy.title)}</div>
+            <div class="crivi-empty-sub">${this.escapeHtml(welcomeCopy.sub)}</div>
             <div class="crivi-prompt-list">
-              <button type="button" class="crivi-prompt-row" data-crivi-chip="Explain this page">Explain this current page <span>→</span></button>
-              <button type="button" class="crivi-prompt-row" data-crivi-chip="How does document verification work?">How does document verification work? <span>→</span></button>
-              <button type="button" class="crivi-prompt-row" data-crivi-chip="Explain DPDP privacy rules">Explain DPDP consent & privacy rules <span>→</span></button>
+              <button type="button" class="crivi-prompt-row" data-crivi-chip="${this.escapeAttr(welcomeCopy.p1[1])}">${this.escapeHtml(welcomeCopy.p1[0])} <span>→</span></button>
+              <button type="button" class="crivi-prompt-row" data-crivi-chip="${this.escapeAttr(welcomeCopy.p2[1])}">${this.escapeHtml(welcomeCopy.p2[0])} <span>→</span></button>
+              <button type="button" class="crivi-prompt-row" data-crivi-chip="${this.escapeAttr(welcomeCopy.p3[1])}">${this.escapeHtml(welcomeCopy.p3[0])} <span>→</span></button>
             </div>
           </div>`
           : `
@@ -613,10 +669,10 @@
       });
 
       root.querySelector("[data-crivi-enable-pill]")?.addEventListener("click", () => {
-        this.enableVoiceAssistant(false);
+        this.enableVoiceAssistant(true);
       });
       root.querySelector("[data-crivi-enable-mic]")?.addEventListener("click", () => {
-        this.enableVoiceAssistant(false);
+        this.enableVoiceAssistant(true);
       });
 
       const inputEl = root.querySelector(".crivi-text-input");
@@ -639,6 +695,13 @@
           this.setState("idle");
           return;
         }
+        if (this.state === "listening") {
+          this.stt.stop();
+          this.transcript = "";
+          if (this.continuousWake) this.startWakeWordListening();
+          this.setState("idle");
+          return;
+        }
         const val = inputEl ? inputEl.value.trim() : "";
         if (val) {
           if (inputEl) inputEl.value = "";
@@ -655,6 +718,7 @@
 
       root.querySelector("[data-crivi-lang]")?.addEventListener("change", (e) => {
         this.language = e.target.value;
+        this.render();
         if (this.voiceEnabled && this.continuousWake) {
           this.startWakeWordListening();
         }

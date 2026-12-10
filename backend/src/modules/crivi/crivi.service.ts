@@ -11,6 +11,7 @@ import {
   SENSITIVE_ACTIONS,
   checkPolicyAndInjection,
   criviQuerySchema,
+  criviTtsSchema,
   redactSensitiveText,
   sanitizePageContextForAi
 } from './crivi.security';
@@ -45,6 +46,7 @@ interface SessionTurn {
 interface SessionBucket {
   expiresAt: number;
   turns: SessionTurn[];
+  preferredLanguage?: CriviLanguage;
 }
 
 export interface CriviAuthContext {
@@ -103,17 +105,43 @@ function purgeExpiredSessions(): void {
   }
 }
 
-export function detectCriviLanguage(text: string, hint?: string): CriviLanguage {
+export function detectCriviLanguage(
+  text: string,
+  hint?: string,
+  siteLanguage?: string,
+  sessionPreferred?: CriviLanguage
+): CriviLanguage {
+  const normalized = String(text || '').trim();
+
+  // Explicit request in any script ALWAYS wins even over UI hint (never wrap Devanagari in ASCII \b)
+  if (/\bmarathi\b|(?:मराठीत|मराठी\s*मध्ये|मराठी)/i.test(normalized)) return 'mr';
+  if (/\b(?:hindi|hindee|hinglish)\b|(?:हिंदी|हिन्दी)/i.test(normalized)) return 'hi';
+  if (/\b(?:in\s+english|english\s+only|speak\s+english)\b|(?:इंग्लिश\s*में|इंग्रजीत)/i.test(normalized)) return 'en';
+
   if (hint === 'en' || hint === 'hi' || hint === 'mr') return hint;
-  const hasDevanagari = /[\u0900-\u097F]/.test(text);
-  if (!hasDevanagari) {
-    if (/\b(marathi|मराठी)\b/i.test(text)) return 'mr';
-    if (/\b(hindi|हिंदी|हिन्दी)\b/i.test(text)) return 'hi';
-    return 'en';
+
+  const hasDevanagari = /[\u0900-\u097F]/.test(normalized);
+
+  if (hasDevanagari) {
+    const marathiMarkers = /(माझ[ाेीय]|तुम्ही|कृपया|दस्तऐवज|तपासा|अहवाल|ओळख|मागे|काय|कसे|आहे|नाही|मदत|डॅशबोर्ड|उघडा|पडताळणी|समजाव[ूा])/;
+    if (marathiMarkers.test(normalized)) return 'mr';
+    return 'hi';
   }
-  const marathiMarkers = /(माझ[ाेीय]|तुम्ही|कृपया|दस्तऐवज|तपासा|अहवाल|ओळख|मागे|काय|कसे|आहे|नाही|मदत|डॅशबोर्ड|उघडा)/;
-  if (marathiMarkers.test(text)) return 'mr';
-  return 'hi';
+
+  // Romanized Marathi & Hinglish detection
+  if (/\b(?:kase|kasa|kay|majha|majhe|mazi|samjava|sanga|dakhva|ughda|tapasa|madhe|karayche)\b/i.test(normalized)) {
+    return 'mr';
+  }
+  if (/\b(?:samjhao|samjha|batao|bataiye|kaise|kya|kyun|kyu|kahan|mera|meri|mere|mein|dikhao|kholo|jaanch|karo|hain|hai)\b/i.test(normalized)) {
+    return 'hi';
+  }
+
+  // Follow session preference if follow-up ("why?", "more details") or site UI language is Hindi/Marathi
+  if (sessionPreferred && sessionPreferred !== 'en') return sessionPreferred;
+  if (siteLanguage === 'mr') return 'mr';
+  if (siteLanguage === 'hi') return 'hi';
+
+  return 'en';
 }
 
 class GeminiInteractionsProvider implements ICriviAiProvider {
@@ -136,12 +164,21 @@ class GeminiInteractionsProvider implements ICriviAiProvider {
       return { ok: false, code: 'AI_NOT_CONFIGURED' };
     }
 
-    const langName = params.language === 'hi' ? 'Hindi' : params.language === 'mr' ? 'Marathi' : 'English';
+    const langName =
+      params.language === 'hi'
+        ? 'natural conversational Hindi (Devanagari script, easy everyday spoken phrasing)'
+        : params.language === 'mr'
+          ? 'natural conversational Marathi (Devanagari script, clear everyday spoken Marathi)'
+          : 'natural conversational English';
     const pageKb = CRIVEX_PAGE_KNOWLEDGE[params.safePageContext.pageId] || CRIVEX_PAGE_KNOWLEDGE.dashboard;
+    const isExplainAsk = /(?:explain|how|why|samjh|batao|samjav|sanga|समझा|बताओ|कसे|काय|कैसे|का)/i.test(params.sanitizedUtterance);
 
     const systemInstruction = [
-      'You are Crivi AI, an intelligent, concise voice verification assistant inside Crivex.',
-      `Respond naturally in ${langName}. Keep spoken responses concise (2 to 4 short sentences max) unless the user asks for details.`,
+      'You are Crivi AI, a friendly, warm, articulate voice assistant inside Crivex (never sound scripted or robotic).',
+      `Respond strictly in ${langName}.`,
+      isExplainAsk
+        ? 'The user asked for an explanation: explain clearly in 3 to 5 warm, natural spoken sentences so someone listening understands step by step.'
+        : 'Keep spoken responses clear and conversational (2 to 4 concise sentences max). Avoid markdown asterisks, bullet symbols, or raw code formatting so speech synthesis reads cleanly.',
       'STRICT RULES:',
       '- Never invent verification results, database numbers, scores, or API statuses.',
       '- Distinguish suspicious/needs-review findings from confirmed fraud.',
@@ -233,6 +270,11 @@ export class CriviService {
       assistantName: 'Crivi AI',
       aiConfigured: geminiProvider.isConfigured(),
       model: geminiProvider.isConfigured() ? config.geminiModel : 'verified-local-kb',
+      tts: {
+        neuralSupported: true,
+        neuralConfigured: geminiProvider.isConfigured(),
+        model: geminiProvider.isConfigured() ? 'gemini-3.8-flash-lite-tts' : 'browser-speech-synthesis'
+      },
       wakeWord: {
         phrase: 'Hey Crivi',
         porcupineKeyConfigured: Boolean(config.picovoiceAccessKey && !config.picovoiceAccessKey.includes('your_picovoice')),
@@ -242,6 +284,95 @@ export class CriviService {
       maxHistoryTurns: 6,
       sessionTtlSeconds: Math.round(config.criviSessionTtlMs / 1000)
     };
+  }
+
+  public static async synthesizeSpeech(rawBody: unknown): Promise<{
+    available: boolean;
+    audioBase64?: string;
+    mimeType?: string;
+    provider?: string;
+    reason?: string;
+  }> {
+    const parsed = criviTtsSchema.parse(rawBody);
+    if (!geminiProvider.isConfigured()) {
+      return { available: false, reason: 'AI_NOT_CONFIGURED' };
+    }
+
+    const safeText = redactSensitiveText(parsed.text, 650).replace(/[*#`_~>|]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!safeText) {
+      return { available: false, reason: 'EMPTY_TEXT' };
+    }
+
+    const style =
+      parsed.language === 'hi'
+        ? 'warm, friendly, natural human assistant speaking conversational Hindi clearly'
+        : parsed.language === 'mr'
+          ? 'warm, friendly, natural human assistant speaking conversational Marathi clearly'
+          : 'warm, natural, friendly human assistant speaking conversational English clearly';
+
+    const voiceName = parsed.voice || 'Sulafat';
+    const ttsModels = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
+
+    for (const model of ttsModels) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': config.geminiApiKey
+          },
+          body: JSON.stringify({
+            model,
+            store: false,
+            input: [
+              {
+                type: 'user_input',
+                content: [
+                  {
+                    type: 'text',
+                    text: safeText,
+                    annotations: [{ type: 'speech_metadata', style }]
+                  }
+                ]
+              }
+            ],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: voiceName }]
+            }
+          }),
+          signal: controller.signal
+        });
+
+        if (res.status === 429) return { available: false, reason: 'AI_QUOTA_EXCEEDED' };
+        if (res.status === 401 || res.status === 403) return { available: false, reason: 'AI_INVALID_KEY' };
+        if (!res.ok) continue;
+
+        const payload: any = await res.json();
+        const steps = Array.isArray(payload?.steps) ? payload.steps : [];
+        for (let i = steps.length - 1; i >= 0; i--) {
+          const content = Array.isArray(steps[i]?.content) ? steps[i].content : [];
+          for (const part of content) {
+            if (part?.type === 'audio' && typeof part.data === 'string' && part.data.length > 0) {
+              return {
+                available: true,
+                audioBase64: part.data,
+                mimeType: typeof part.mime_type === 'string' && part.mime_type ? part.mime_type : 'audio/wav',
+                provider: model
+              };
+            }
+          }
+        }
+      } catch {
+        // try next TTS model cleanly
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    return { available: false, reason: 'TTS_UNAVAILABLE' };
   }
 
   public static clearSession(auth: CriviAuthContext, sessionId: string): void {
@@ -485,19 +616,25 @@ export class CriviService {
       };
     }
 
-    // 2. Page-aware & suspicious finding explanations
-    if (/(?:explain\s+this\s+page|what\s+is\s+this\s+page|where\s+am\s+i|यह\s*पेज\s*समझाओ|हे\s*पृष्ठ\s*समजावून\s*सांगा)/i.test(q)) {
+    // 2. Page-aware & suspicious finding explanations (100% localized in EN / HI / MR)
+    if (/(?:explain\s+(?:this\s+)?page|what\s+is\s+this\s+page|where\s+am\s+i|(?:ye|yeh)\s+page\s+kya|samjhao|page\s+samjha|page\s+samjava|यह\s*पेज|पेज\s*समझा|हे\s*पृष्ठ|पृष्ठ\s*समजा|मराठीत\s*समजा|हिंदी\s*में\s*समझा)/i.test(q)) {
       const active = params.safePageContext.activeResultSummary;
-      const activeHint = active?.status
+      const enHint = active?.status
         ? ` Current scan status is ${active.verdict || active.status}${typeof active.confidence === 'number' ? ` (${active.confidence}% confidence)` : ''}.`
+        : '';
+      const hiHint = active?.status
+        ? ` वर्तमान स्कैन की स्थिति ${active.verdict || active.status}${typeof active.confidence === 'number' ? ` (${active.confidence}% विश्वास स्तर)` : ''} है।`
+        : '';
+      const mrHint = active?.status
+        ? ` सध्याच्या स्कॅनची स्थिती ${active.verdict || active.status}${typeof active.confidence === 'number' ? ` (${active.confidence}% विश्वास पातळी)` : ''} आहे.`
         : '';
       return {
         intent: 'explain_page',
         reply: localizedMsg(
           lang,
-          `You are on ${pageKb.label}. ${pageKb.summary}${activeHint}`,
-          `आप अभी ${pageKb.label} पेज पर हैं। ${pageKb.summary}`,
-          `तुम्ही सध्या ${pageKb.label} पृष्ठावर आहात. ${pageKb.summary}`
+          `You are on ${pageKb.label}. ${pageKb.summary}${enHint}`,
+          `आप अभी ${pageKb.labelHi} पेज पर हैं। ${pageKb.summaryHi}${hiHint}`,
+          `तुम्ही सध्या ${pageKb.labelMr} पृष्ठावर आहात. ${pageKb.summaryMr}${mrHint}`
         )
       };
     }
@@ -511,8 +648,8 @@ export class CriviService {
           reply: localizedMsg(
             lang,
             `The current ${active.detectedType || 'document'} shows status "${active.verdict || active.status}"${typeof active.confidence === 'number' ? ` (${active.confidence}% confidence)` : ''}. Observed findings: ${reasons || 'Review required due to unclear fields or local format limits.'} Note: a flagged or suspicious indicator prompts human review and does not by itself prove fraud or criminal intent.`,
-            `वर्तमान दस्तावेज़ की स्थिति "${active.verdict || active.status}" है। पाए गए बिंदु: ${reasons || 'स्पष्ट फ़ील्ड या फ़ॉर्मेट जांच के लिए समीक्षा आवश्यक है।'} ध्यान दें: संदिग्ध संकेत केवल मानव समीक्षा के लिए हैं, अपराध प्रमाणित नहीं करते।`,
-            `सध्याच्या दस्तऐवजाची स्थिती "${active.verdict || active.status}" आहे. आढळलेले मुद्दे: ${reasons || 'स्पष्ट नोंदींसाठी मानवी पुनरावलोकन आवश्यक आहे.'} लक्षात ठेवा: संशयास्पद चिन्ह म्हणजे गुन्हा सिद्ध होणे नव्हे.`
+            `मौजूदा दस्तावेज़ की स्थिति "${active.verdict || active.status}" है। मुख्य बिंदु: ${reasons || 'स्पष्ट फ़ील्ड या फ़ॉर्मेट जांच के लिए समीक्षा आवश्यक है।'} ध्यान रखें: संदिग्ध संकेत केवल मानव समीक्षा के लिए होते हैं, यह किसी अपराध का प्रमाण नहीं हैं।`,
+            `सध्याच्या दस्तऐवजाची स्थिती "${active.verdict || active.status}" आहे. आढळलेले मुद्दे: ${reasons || 'स्पष्ट नोंदींसाठी मानवी पुनरावलोकन आवश्यक आहे.'} लक्षात ठेवा: संशयास्पद चिन्ह हे फक्त तपासणीसाठी असते, गुन्हा सिद्ध होणे नव्हे.`
           )
         };
       }
@@ -521,35 +658,35 @@ export class CriviService {
         reply: localizedMsg(
           lang,
           'In Crivex, Verified means layout and checked rules passed; Needs Review or Suspicious means unclear OCR or partial mismatch needing human review; Inconclusive means capture quality was insufficient; and Rejected/Mismatch marks clear format or tampering anomalies, not a legal finding of criminal guilt.',
-          'क्रिवेक्स में Verified का अर्थ जांच पास होना है, Needs Review/Suspicious का अर्थ मानव समीक्षा की आवश्यकता है, और Mismatch स्पष्ट फ़ॉर्मेट या छेड़छाड़ संकेत दिखाता है — यह कानूनी अपराध की घोषणा नहीं है।',
-          'क्रिव्हेक्समध्ये Verified म्हणजे तपासणी यशस्वी, Needs Review म्हणजे मानवी पुनरावलोकन आवश्यक, आणि Mismatch म्हणजे स्वरूप किंवा छेडछाडीचा इशारा — हे कायदेशीर गुन्ह्याचे प्रमाणपत्र नाही.'
+          'क्रिवेक्स में Verified का मतलब जांच सही पाई गई है, Needs Review या Suspicious का अर्थ है कि साफ़ तस्वीर या मानव समीक्षा चाहिए, और Mismatch स्पेलिंग या फ़ॉर्मेट की गड़बड़ी दिखाता है — यह कानूनी रूप से किसी को अपराधी घोषित नहीं करता।',
+          'क्रिव्हेक्समध्ये Verified म्हणजे सर्व तपासण्या यशस्वी झाल्या आहेत, Needs Review म्हणजे मानवी तपासणी आवश्यक आहे, आणि Mismatch म्हणजे रचनेतील किंवा स्पेलिंगमधील त्रुटी — हे कायदेशीर गुन्ह्याचे प्रमाणपत्र नाही.'
         )
       };
     }
 
     // 3. DPDP Act / Legal / Privacy / Grievance questions
-    if (/(?:dpdp|privacy|consent|retention|grievance|legal|bsa|section\s*63|correct\s+(?:my\s+)?data|कानून|गोपनीयता|सहमति|कायदा|गोपनीयता|संमती)/i.test(q)) {
+    if (/(?:dpdp|privacy|consent|retention|grievance|legal|bsa|section\s*63|correct\s+(?:my\s+)?data|कानून|गोपनीयता|सहमति|कायदा|संमती)/i.test(q)) {
       return {
         intent: 'legal_privacy_info',
         legalDisclaimer: true,
         reply: localizedMsg(
           lang,
           'General legal information (not legal advice): Under India’s DPDP Act 2023, processing personal identity data generally relies on clear notice, specific user consent, purpose limitation, short retention, correction rights, and an organizational grievance mechanism. In Crivex, face/liveness checks run locally in-browser and voice transcripts stay session-only without permanent storage. Consult an advocate for case-specific legal advice.',
-          'सामान्य कानूनी जानकारी (कानूनी सलाह नहीं): DPDP अधिनियम 2023 के तहत व्यक्तिगत डेटा प्रोसेसिंग के लिए स्पष्ट सूचना, विशिष्ट सहमति, सीमित संग्रहण और शिकायत निवारण आवश्यक है। क्रिवेक्स में फेस जांच ब्राउज़र में होती है और वॉइस सत्र अस्थायी रहते हैं। विशेष सलाह के लिए अधिवक्ता से परामर्श लें।',
-          'सामान्य कायदेशीर माहिती (कायदेशीर सल्ला नाही): DPDP कायदा २०२३ अंतर्गत वैयक्तिक माहिती प्रक्रियेसाठी स्पष्ट सूचना, संमती, मर्यादित साठवणूक आणि तक्रार निवारण आवश्यक असते. क्रिव्हेक्समध्ये चेहरा पडताळणी ब्राउझरमध्ये होते. विशिष्ट सल्ल्यासाठी वकिलांचा सल्ला घ्या.'
+          'सामान्य कानूनी जानकारी (यह औपचारिक कानूनी सलाह नहीं है): भारत के DPDP अधिनियम 2023 के अनुसार व्यक्तिगत पहचान डेटा के उपयोग से पहले स्पष्ट सूचना, आपकी सहमति और सुरक्षित संग्रहण ज़रूरी है। क्रिवेक्स में फेस मिलान सीधे आपके ब्राउज़र में होता है और वॉइस बातचीत स्थायी रूप से सेव नहीं होती। किसी भी मामले में विशेषज्ञ सलाह के लिए वकील से संपर्क करें।',
+          'सामान्य कायदेशीर माहिती (हा अधिकृत कायदेशीर सल्ला नाही): भारताच्या DPDP कायदा २०२३ नुसार वैयक्तिक माहिती वापरण्यासाठी स्पष्ट सूचना आणि तुमची संमती आवश्यक असते. क्रिव्हेक्समध्ये चेहरा जुळवणी तुमच्या ब्राउझरमध्येच होते आणि संभाषण कायमचे साठवले जात नाही. नेमक्या कायदेशीर सल्ल्यासाठी वकिलांचा सल्ला घ्या.'
         )
       };
     }
 
     // 4. How verification / OCR / upload works
-    if (/(?:how\s+(?:does\s+)?(?:document\s+)?verification\s+work|ocr|upload|fix\s+(?:my\s+)?submission|corporate|workflow|कैसे\s*काम|अपलोड|कसे\s*काम)/i.test(q)) {
+    if (/(?:how\s+(?:does\s+)?(?:document\s+)?verification\s+work|ocr|upload|fix\s+(?:my\s+)?submission|corporate|workflow|कैसे\s*काम|कैसे\s*कर|अपलोड|कसे\s*काम|कसे\s*कर|kaise\s*kaam|kase\s*kaam)/i.test(q)) {
       return {
         intent: 'explain_workflow',
         reply: localizedMsg(
           lang,
           'Crivex classifies your document in Smart Scan, extracts printed text with OCR, checks authority headings, identifier rules, and visual tamper indicators, and optionally compares live face & randomized liveness locally. For clear results, capture flat edges in even light without glare. Corporate teams use authenticated multi-tenant requests and human reviewer sign-off.',
-          'क्रिवेक्स पहले दस्तावेज़ को पहचानता है, OCR से टेक्स्ट पढ़ता है, लेआउट और फ़ॉर्मेट जांचता है, और वैकल्पिक रूप से लाइव चेहरा जांचता है। साफ़ परिणाम के लिए बिना चमक वाली रोशनी में पूरा कार्ड अपलोड करें।',
-          'क्रिव्हेक्स प्रथम दस्तऐवज ओळखते, OCR द्वारे मजकूर वाचते, स्वरूप आणि छेडछाड तपासते आणि पर्यायाने लाइव्ह चेहरा पडताळते. स्पष्ट परिणामासाठी पुरेशा प्रकाशात पूर्ण दस्तऐवज अपलोड करा.'
+          'क्रिवेक्स पहले आपके दस्तावेज़ का प्रकार पहचानता है, फिर OCR से नाम और नंबर पढ़कर सरकारी हेडिंग व फ़ॉर्मेट जांचता है, और ज़रूरत हो तो लाइव कैमरे से चेहरे का मिलान करता है। सही परिणाम के लिए बराबर रोशनी में बिना चमक के साफ़ फ़ोटो अपलोड करें।',
+          'क्रिव्हेक्स प्रथम दस्तऐवजाचा प्रकार ओळखते, नंतर OCR द्वारे नाव आणि क्रमांक वाचून सरकारी शीर्षक व रचना तपासते, आणि हवे असल्यास लाइव्ह कॅमेऱ्याने चेहरा जुळवून पाहते. अचूक निकालासाठी पुरेशा प्रकाशात आणि न चमकता स्पष्ट फोटो अपलोड करा.'
         )
       };
     }
@@ -559,8 +696,8 @@ export class CriviService {
       reply: localizedMsg(
         lang,
         `I'm Crivi on the ${pageKb.label} page. Ask me to open Dashboard, Verify Document, Identity Check, or Reports, explain verification findings, or ask about DPDP privacy safeguards.`,
-        `मैं क्रिवी हूँ (${pageKb.label} पेज)। आप मुझसे डैशबोर्ड, डॉक्यूमेंट वेरिफाई, आइडेंटिटी चेक या रिपोर्ट खोलने, या DPDP गोपनीयता नियम समझाने को कह सकते हैं।`,
-        `मी क्रिव्ही आहे (${pageKb.label} पृष्ठ). तुम्ही मला डॅशबोर्ड, दस्तऐवज पडताळणी, ओळख तपासणी किंवा अहवाल उघडण्यास किंवा DPDP गोपनीयता नियम समजावून सांगण्यास सांगू शकता.`
+        `मैं क्रिवी हूँ, और अभी आप ${pageKb.labelHi} पेज पर हैं। आप मुझसे हिंदी में किसी भी पेज को समझाने, दस्तावेज़ जांचने या रिपोर्ट खोलने के लिए कह सकते हैं।`,
+        `मी क्रिव्ही आहे, आणि सध्या तुम्ही ${pageKb.labelMr} पृष्ठावर आहात. तुम्ही मला मराठीत कोणतेही पृष्ठ समजावून सांगायला, दस्तऐवज तपासायला किंवा अहवाल उघडायला सांगू शकता.`
       )
     };
   }
@@ -573,9 +710,15 @@ export class CriviService {
     purgeExpiredSessions();
 
     const parsed = criviQuerySchema.parse(rawBody);
-    const detectedLang = detectCriviLanguage(parsed.utterance, parsed.language);
     const safePageCtx = sanitizePageContextForAi(parsed.pageContext);
     const sessionKey = makeSessionKey(auth, parsed.sessionId);
+    const existingBucket = sessionStore.get(sessionKey);
+    const detectedLang = detectCriviLanguage(
+      parsed.utterance,
+      parsed.language,
+      safePageCtx.siteLanguage,
+      existingBucket?.preferredLanguage
+    );
 
     // 1. Prompt injection & prohibited decision guard
     const policyCheck = checkPolicyAndInjection(parsed.utterance);
@@ -730,6 +873,7 @@ export class CriviService {
     }
 
     // Update short-term in-memory redacted session (max 6 turns, 15m TTL)
+    bucket.preferredLanguage = detectedLang;
     bucket.turns.push({ role: 'user', text: sanitizedUtterance, ts: Date.now() });
     bucket.turns.push({ role: 'assistant', text: replyText.slice(0, 500), ts: Date.now() });
     bucket.turns = bucket.turns.slice(-6);

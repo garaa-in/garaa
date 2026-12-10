@@ -295,4 +295,96 @@ describe('Crivi AI Security, RBAC, Multilingual & Verification Suite', () => {
     expect(secondTry.body.data.action.type).toBe('REQUEST_REPORT_DOWNLOAD');
     expect(secondTry.body.data.action.requiresConfirmation).toBe(false);
   });
+
+  it('10. Explains pages completely in natural Hindi & Marathi without English sentence leakage', async () => {
+    const hiExplain = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'यह पेज समझाओ',
+        sessionId: 'sess_explain_hi_001',
+        language: 'auto',
+        pageContext: { pageId: 'verify', inWorkspace: true }
+      });
+    expect(hiExplain.status).toBe(200);
+    expect(hiExplain.body.data.language).toBe('hi');
+    expect(hiExplain.body.data.reply).toContain('दस्तावेज़');
+    expect(hiExplain.body.data.reply).not.toContain('Runs document type checks');
+
+    const mrOverrideFromHi = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'हे पृष्ठ मराठीत समजावून सांगा',
+        sessionId: 'sess_explain_mr_override_001',
+        language: 'hi',
+        pageContext: { pageId: 'verify', inWorkspace: true }
+      });
+    expect(mrOverrideFromHi.status).toBe(200);
+    expect(mrOverrideFromHi.body.data.language).toBe('mr');
+    expect(mrOverrideFromHi.body.data.reply).toContain('दस्तऐवज पडताळणी');
+
+    const mrExplain = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'हे पृष्ठ समजावून सांगा',
+        sessionId: 'sess_explain_mr_001',
+        language: 'auto',
+        pageContext: { pageId: 'identity', inWorkspace: true }
+      });
+    expect(mrExplain.status).toBe(200);
+    expect(mrExplain.body.data.language).toBe('mr');
+    expect(mrExplain.body.data.reply).toContain('लाइव्ह कॅमेरा');
+    expect(mrExplain.body.data.reply).not.toContain('Performs on-device face comparison');
+  });
+
+  it('11. Detects Hinglish, Romanized Marathi, and siteLanguage preference automatically', async () => {
+    const hinglish = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'ye page samjhao hindi mein',
+        sessionId: 'sess_hinglish_001',
+        language: 'auto',
+        pageContext: { pageId: 'smartscan', inWorkspace: true }
+      });
+    expect(hinglish.status).toBe(200);
+    expect(hinglish.body.data.language).toBe('hi');
+    expect(hinglish.body.data.reply).toContain('स्मार्ट स्कैन');
+
+    const minglish = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'ha page marathi madhe samjava',
+        sessionId: 'sess_minglish_001',
+        language: 'auto',
+        pageContext: { pageId: 'reports', inWorkspace: true }
+      });
+    expect(minglish.status).toBe(200);
+    expect(minglish.body.data.language).toBe('mr');
+    expect(minglish.body.data.reply).toContain('अहवाल');
+
+    const siteLangFollow = await request(app)
+      .post('/api/v1/crivi/query')
+      .send({
+        utterance: 'Explain this page',
+        sessionId: 'sess_sitelang_001',
+        language: 'auto',
+        pageContext: { pageId: 'dashboard', inWorkspace: true, siteLanguage: 'mr' }
+      });
+    expect(siteLangFollow.status).toBe(200);
+    expect(siteLangFollow.body.data.language).toBe('mr');
+    expect(siteLangFollow.body.data.reply).toContain('डॅशबोर्ड');
+  });
+
+  it('12. Neural TTS endpoint validates input and degrades cleanly when key absent', async () => {
+    const bad = await request(app)
+      .post('/api/v1/crivi/tts')
+      .send({ text: '', language: 'hi' });
+    expect(bad.status).toBe(400);
+
+    const ttsRes = await request(app)
+      .post('/api/v1/crivi/tts')
+      .send({ text: 'नमस्ते, क्रिवी में आपका स्वागत है।', language: 'hi', voice: 'Sulafat' });
+    expect(ttsRes.status).toBe(200);
+    expect(ttsRes.body.success).toBe(true);
+    expect(typeof ttsRes.body.data.available).toBe('boolean');
+  });
 });

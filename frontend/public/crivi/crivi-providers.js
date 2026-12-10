@@ -9,17 +9,14 @@
 (() => {
   if (typeof window === "undefined") return;
 
-  const WAKE_REGEX = /^(?:hey|hi|ok|hello|सुनो|अरे|हे)\s+crivi[\s,.:!?-]*(.*)$/i;
-  const WAKE_DEVANAGARI_REGEX = /^(?:हे|हाय|सुनो|अरे)\s*(?:क्रिवी|क्रिव्ही|krivi|crivi)[\s,.:!?-]*(.*)$/i;
+  const WAKE_REGEX = /^(?:(?:hey|hi|ok|hello|a)\s+)?(?:crivi|crivee|crivey|crivy|krivi|kreevi|creevey|civi|sivi)[\s,.:!?-]*(.*)$/i;
+  const WAKE_DRIFT_REGEX = /^(?:hey|hi|ok|hello|a)\s+(?:creepy|stevie|steevy|tv|chibi)[\s,.:!?-]*(.*)$/i;
+  const WAKE_DEVANAGARI_REGEX = /^(?:(?:हे|हाय|सुनो|अरे)\s*)?(?:क्रिवी|क्रिव्ही|क्रिमी|krivi|crivi)[\s,.:!?-]*(.*)$/i;
 
   function parseWakePhrase(transcript) {
     const clean = String(transcript || "").trim();
     if (!clean) return { matched: false, command: "" };
-    let m = clean.match(WAKE_REGEX) || clean.match(WAKE_DEVANAGARI_REGEX);
-    if (!m) {
-      // Handle variants like "hey creepy", "hey krivi", "a crivi" from browser STT phonetic drift
-      m = clean.match(/^(?:hey|hi|ok|hello|a)\s+(?:krivi|creepy|crivy|creevey|kreevi)[\s,.:!?-]*(.*)$/i);
-    }
+    const m = clean.match(WAKE_REGEX) || clean.match(WAKE_DRIFT_REGEX) || clean.match(WAKE_DEVANAGARI_REGEX);
     if (!m) return { matched: false, command: "" };
     return { matched: true, command: (m[1] || "").trim() };
   }
@@ -134,6 +131,27 @@
     }
   }
 
+  function normalizeSpokenText(raw) {
+    return String(raw || "")
+      .replace(/[*#`_~>|]/g, " ")
+      .replace(/\s*\([^)]*\)/g, "")
+      .replace(/\bOCR\b/g, "O C R")
+      .replace(/\bDPDP\b/g, "D P D P")
+      .replace(/\bPDF\b/g, "P D F")
+      .replace(/\bBSA\b/g, "B S A")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 650);
+  }
+
+  function decodeBase64ToBlob(b64, mimeType) {
+    const bin = atob(b64);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mimeType || "audio/wav" });
+  }
+
   class SpeechSynthesisTtsProvider {
     constructor() {
       this.synth = typeof window !== "undefined" ? window.speechSynthesis : null;
@@ -141,6 +159,20 @@
       this.echoGuardUntil = 0;
       this.fallbackTimer = null;
       this.earlyCheckTimer = null;
+      this.activeAudio = null;
+      this.activeAudioUrl = null;
+      this.ttsAbort = null;
+      this.ttsCache = new Map();
+      this.neuralSupported = true;
+
+      if (this.synth && typeof this.synth.getVoices === "function") {
+        this.synth.getVoices();
+        if ("onvoiceschanged" in this.synth) {
+          this.synth.onvoiceschanged = () => {
+            this.synth.getVoices();
+          };
+        }
+      }
     }
 
     clearTimers() {
@@ -155,63 +187,189 @@
     }
 
     isSupported() {
-      return Boolean(this.synth && typeof SpeechSynthesisUtterance !== "undefined");
+      return Boolean((typeof Audio !== "undefined") || (this.synth && typeof SpeechSynthesisUtterance !== "undefined"));
     }
 
     isEchoLocked() {
-      return this.speaking || Boolean(this.synth && this.synth.speaking) || Date.now() < this.echoGuardUntil;
+      return (
+        this.speaking ||
+        Boolean(this.activeAudio && !this.activeAudio.paused) ||
+        Boolean(this.synth && this.synth.speaking) ||
+        Date.now() < this.echoGuardUntil
+      );
+    }
+
+    scoreVoice(voice, targetLang) {
+      if (!voice || !voice.name) return -1;
+      const name = voice.name.toLowerCase();
+      const vLang = (voice.lang || "").toLowerCase();
+      let score = 0;
+
+      // Exact language / locale priority
+      if (targetLang === "hi") {
+        if (vLang.startsWith("hi-in")) score += 80;
+        else if (vLang.startsWith("hi")) score += 65;
+        else if (vLang.startsWith("mr")) score += 45;
+        else return -1;
+      } else if (targetLang === "mr") {
+        if (vLang.startsWith("mr-in")) score += 80;
+        else if (vLang.startsWith("mr")) score += 65;
+        else if (vLang.startsWith("hi")) score += 50; // Devanagari Hindi voice reads Marathi cleanly compared to English robot
+        else return -1;
+      } else {
+        if (vLang.startsWith("en-in")) score += 75;
+        else if (vLang.startsWith("en-us") || vLang.startsWith("en-gb")) score += 68;
+        else if (vLang.startsWith("en")) score += 55;
+        else return -1;
+      }
+
+      // Strongly prefer human Neural / Natural / Online / Google voices over robotic local SAPI5
+      if (/natural|online|neural|wavenet|studio/.test(name)) score += 120;
+      if (/google/.test(name)) score += 105;
+      if (!voice.localService) score += 60;
+      if (/neerja|swara|aarohi|ava|aria|jenny|sonia|natasha|rehaan|prabhat/.test(name)) score += 40;
+      if (/david|ravi|mark|hemant/.test(name)) score -= 25;
+      if (/heera|zira/.test(name)) score -= 10;
+      return score;
     }
 
     pickVoice(lang) {
       if (!this.synth) return null;
       const voices = this.synth.getVoices() || [];
-      const prefix = lang === "hi" ? "hi" : lang === "mr" ? "mr" : "en";
-      return (
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix + "-in")) ||
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix)) ||
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) ||
-        null
-      );
+      let best = null;
+      let bestScore = -1;
+      for (const v of voices) {
+        const sc = this.scoreVoice(v, lang);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = v;
+        }
+      }
+      return best;
     }
 
-    speak(text, lang = "en", hooks = {}) {
+    async fetchNeuralWav(text, lang) {
+      if (!this.neuralSupported) return null;
+      const cacheKey = `${lang}:${text}`;
+      if (this.ttsCache.has(cacheKey)) {
+        return this.ttsCache.get(cacheKey);
+      }
+
+      this.ttsAbort = new AbortController();
+      const timeout = setTimeout(() => this.ttsAbort && this.ttsAbort.abort(), 7500);
+      try {
+        const res = await fetch("/api/v1/crivi/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, language: lang || "en", voice: "Sulafat" }),
+          signal: this.ttsAbort.signal
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        const data = json && json.data;
+        if (!data || !data.available || !data.audioBase64) {
+          if (data && (data.reason === "AI_NOT_CONFIGURED" || data.reason === "AI_INVALID_KEY")) {
+            this.neuralSupported = false;
+          }
+          return null;
+        }
+        const entry = { audioBase64: data.audioBase64, mimeType: data.mimeType || "audio/wav" };
+        if (this.ttsCache.size > 16) {
+          const firstKey = this.ttsCache.keys().next().value;
+          this.ttsCache.delete(firstKey);
+        }
+        this.ttsCache.set(cacheKey, entry);
+        return entry;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timeout);
+        this.ttsAbort = null;
+      }
+    }
+
+    async speak(text, lang = "en", hooks = {}) {
       this.stop();
-      const safeText = String(text || "").slice(0, 650).trim();
+      const safeText = normalizeSpokenText(text);
       if (!this.isSupported() || !safeText) {
         if (hooks.onEnd) hooks.onEnd();
         return;
       }
+
       let settled = false;
       const finish = (guardMs = 450) => {
         if (settled) return;
         settled = true;
         this.clearTimers();
+        if (this.activeAudioUrl) {
+          try { URL.revokeObjectURL(this.activeAudioUrl); } catch {}
+          this.activeAudioUrl = null;
+        }
+        this.activeAudio = null;
         this.speaking = false;
         this.echoGuardUntil = Date.now() + guardMs;
         if (hooks.onEnd) hooks.onEnd();
       };
+
+      this.speaking = true;
+      if (hooks.onStart) hooks.onStart();
+
+      // 1. Try Gemini 3.8 Flash-Lite Neural TTS first (true warm human speech across EN / HI / MR)
+      const neural = await this.fetchNeuralWav(safeText, lang);
+      if (!this.speaking) {
+        finish(0);
+        return;
+      }
+      if (neural) {
+        try {
+          const blob = decodeBase64ToBlob(neural.audioBase64, neural.mimeType);
+          const url = URL.createObjectURL(blob);
+          this.activeAudioUrl = url;
+          const audio = new Audio(url);
+          this.activeAudio = audio;
+          audio.onended = () => finish(400);
+          audio.onerror = () => {
+            if (!settled) this.speakWithBrowserFallback(safeText, lang, finish);
+          };
+          await audio.play();
+          return;
+        } catch {
+          // If autoplay or audio element blocked, fall through cleanly to browser speech
+          if (this.activeAudioUrl) {
+            try { URL.revokeObjectURL(this.activeAudioUrl); } catch {}
+            this.activeAudioUrl = null;
+          }
+          this.activeAudio = null;
+        }
+      }
+
+      // 2. Clean Browser SpeechSynthesis Fallback (using Neural/Online voice ranking if available)
+      this.speakWithBrowserFallback(safeText, lang, finish);
+    }
+
+    speakWithBrowserFallback(safeText, lang, finish) {
+      if (!this.synth || typeof SpeechSynthesisUtterance === "undefined") {
+        finish(0);
+        return;
+      }
       try {
         const utt = new SpeechSynthesisUtterance(safeText);
         utt.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
         const voice = this.pickVoice(lang);
         if (voice) utt.voice = voice;
-        utt.rate = 1.02;
-        utt.pitch = 1.03;
-
-        this.speaking = true;
-        if (hooks.onStart) hooks.onStart();
+        utt.rate = 0.96;
+        utt.pitch = 1.0;
 
         utt.onend = () => finish(450);
         utt.onerror = () => finish(250);
         this.synth.speak(utt);
 
-        // Chrome without user audio activation or stalled TTS voices can skip onend; fail safe cleanly
         this.earlyCheckTimer = setTimeout(() => {
-          if (!settled && this.synth && !this.synth.speaking && !this.synth.pending) {
+          if (this.speaking && this.synth && !this.synth.speaking && !this.synth.pending) {
             finish(200);
           }
-        }, 450);
-        this.fallbackTimer = setTimeout(() => finish(350), Math.min(12000, Math.max(2500, safeText.length * 80)));
+        }, 550);
+        this.fallbackTimer = setTimeout(() => finish(350), Math.min(13000, Math.max(2500, safeText.length * 85)));
       } catch {
         finish(0);
       }
@@ -219,6 +377,23 @@
 
     stop() {
       this.clearTimers();
+      if (this.ttsAbort) {
+        try { this.ttsAbort.abort(); } catch {}
+        this.ttsAbort = null;
+      }
+      if (this.activeAudio) {
+        try {
+          this.activeAudio.onended = null;
+          this.activeAudio.onerror = null;
+          this.activeAudio.pause();
+          this.activeAudio.src = "";
+        } catch {}
+        this.activeAudio = null;
+      }
+      if (this.activeAudioUrl) {
+        try { URL.revokeObjectURL(this.activeAudioUrl); } catch {}
+        this.activeAudioUrl = null;
+      }
       try {
         if (this.synth) this.synth.cancel();
       } catch {}
@@ -235,6 +410,10 @@
       this.recognition = null;
       this.active = false;
       this.mode = "idle"; // wake | command
+      this._opId = 0;
+      this.restartTimer = null;
+      this.startTimer = null;
+      this.wakeFlushTimer = null;
     }
 
     isSupported() {
@@ -242,7 +421,20 @@
     }
 
     stop() {
+      this._opId++;
       this.active = false;
+      if (this.restartTimer) {
+        clearTimeout(this.restartTimer);
+        this.restartTimer = null;
+      }
+      if (this.startTimer) {
+        clearTimeout(this.startTimer);
+        this.startTimer = null;
+      }
+      if (this.wakeFlushTimer) {
+        clearTimeout(this.wakeFlushTimer);
+        this.wakeFlushTimer = null;
+      }
       if (this.recognition) {
         try {
           this.recognition.onresult = null;
@@ -260,11 +452,12 @@
         onError && onError("SPEECH_UNAVAILABLE");
         return;
       }
+      const op = this._opId;
       this.active = true;
       this.mode = "wake";
 
       const launch = () => {
-        if (!this.active || document.hidden) return;
+        if (!this.active || this._opId !== op || document.hidden) return;
         const rec = new this.Recognition();
         this.recognition = rec;
         rec.lang = langCode || "en-IN";
@@ -272,118 +465,165 @@
         rec.interimResults = true;
         rec.maxAlternatives = 2;
 
+        let latestWake = null;
+
         rec.onresult = (event) => {
+          if (this._opId !== op) return;
           if (isEchoLocked && isEchoLocked()) return;
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const res = event.results[i];
             const transcript = res[0]?.transcript || "";
             const parsed = parseWakePhrase(transcript);
-            if (parsed.matched && (res.isFinal || parsed.command.length === 0)) {
+            if (!parsed.matched) continue;
+
+            if (res.isFinal) {
+              if (this.wakeFlushTimer) {
+                clearTimeout(this.wakeFlushTimer);
+                this.wakeFlushTimer = null;
+              }
               this.stop();
               onWake(parsed.command, transcript);
               return;
             }
+
+            // Hold brief 750ms grace window so user finishes full inline command after "Hey Crivi"
+            latestWake = { command: parsed.command, transcript };
+            if (this.wakeFlushTimer) clearTimeout(this.wakeFlushTimer);
+            this.wakeFlushTimer = setTimeout(() => {
+              if (this._opId === op && latestWake) {
+                const payload = latestWake;
+                latestWake = null;
+                this.stop();
+                onWake(payload.command, payload.transcript);
+              }
+            }, 750);
           }
         };
 
         rec.onerror = (ev) => {
+          if (this._opId !== op) return;
           if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
             this.active = false;
             onError && onError("MIC_DENIED");
           } else if (ev.error === "network") {
             onError && onError("NETWORK_ERROR");
+          } else if (ev.error === "audio-capture") {
+            onError && onError("AUDIO_CAPTURE");
           }
         };
 
         rec.onend = () => {
-          if (this.active && !document.hidden) {
-            setTimeout(() => launch(), 450);
+          if (this.active && this._opId === op && !document.hidden) {
+            this.restartTimer = setTimeout(() => launch(), 550);
           }
         };
 
         try {
           rec.start();
         } catch {
-          this.active = false;
+          if (this._opId === op) this.active = false;
         }
       };
 
-      launch();
+      // Allow any prior SpeechRecognition session 140ms to release the mic hardware cleanly
+      this.startTimer = setTimeout(() => launch(), 140);
     }
 
-    captureCommand({ langCode, isEchoLocked, onInterim, onFinal, onError }) {
+    captureCommand({ langCode, isEchoLocked, onInterim, onFinal, onError, onMicContention }) {
       this.stop();
       if (!this.Recognition) {
         onError && onError("SPEECH_UNAVAILABLE");
         return;
       }
+      const op = this._opId;
       this.active = true;
       this.mode = "command";
-      const rec = new this.Recognition();
-      this.recognition = rec;
-      rec.lang = langCode || "en-IN";
-      rec.continuous = false;
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
+      let contentionRetried = false;
 
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          this.stop();
-          onError && onError("COMMAND_TIMEOUT");
-        }
-      }, 9500);
+      const beginCapture = () => {
+        if (this._opId !== op) return;
+        const rec = new this.Recognition();
+        this.recognition = rec;
+        rec.lang = langCode || "en-IN";
+        rec.continuous = false;
+        rec.interimResults = true;
+        rec.maxAlternatives = 2;
 
-      rec.onresult = (event) => {
-        if (isEchoLocked && isEchoLocked()) return;
-        let text = "";
-        let isFinal = false;
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          text += event.results[i][0]?.transcript || "";
-          if (event.results[i].isFinal) isFinal = true;
-        }
-        text = text.trim();
-        if (!text) return;
-        if (onInterim) onInterim(text);
-        if (isFinal && !settled) {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled && this._opId === op) {
+            settled = true;
+            this.stop();
+            onError && onError("COMMAND_TIMEOUT");
+          }
+        }, 10500);
+
+        rec.onresult = (event) => {
+          if (this._opId !== op) return;
+          if (isEchoLocked && isEchoLocked()) return;
+          let text = "";
+          let isFinal = false;
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            text += event.results[i][0]?.transcript || "";
+            if (event.results[i].isFinal) isFinal = true;
+          }
+          text = text.trim();
+          if (!text) return;
+          if (onInterim) onInterim(text);
+          if (isFinal && !settled) {
+            settled = true;
+            clearTimeout(timer);
+            this.stop();
+            const stripped = parseWakePhrase(text);
+            onFinal(stripped.matched ? stripped.command || text : text);
+          }
+        };
+
+        rec.onerror = (ev) => {
+          if (settled || this._opId !== op) return;
           settled = true;
           clearTimeout(timer);
-          this.stop();
-          const stripped = parseWakePhrase(text);
-          onFinal(stripped.matched ? stripped.command || text : text);
-        }
-      };
+          if (this.recognition === rec) this.recognition = null;
 
-      rec.onerror = (ev) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        this.stop();
-        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-          onError && onError("MIC_DENIED");
-        } else if (ev.error === "no-speech" || ev.error === "aborted") {
-          onError && onError("NO_SPEECH");
-        } else {
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            this.stop();
+            onError && onError("MIC_DENIED");
+          } else if ((ev.error === "audio-capture" || ev.error === "aborted") && !contentionRetried) {
+            // Release any overlapping getUserMedia stream holding Windows/Bluetooth mic lock and retry once
+            contentionRetried = true;
+            onMicContention && onMicContention();
+            this.startTimer = setTimeout(() => beginCapture(), 220);
+          } else if (ev.error === "no-speech" || ev.error === "aborted") {
+            this.stop();
+            onError && onError("NO_SPEECH");
+          } else if (ev.error === "network") {
+            this.stop();
+            onError && onError("NETWORK_ERROR");
+          } else {
+            this.stop();
+            onError && onError("SPEECH_ERROR");
+          }
+        };
+
+        rec.onend = () => {
+          if (!settled && this._opId === op) {
+            settled = true;
+            clearTimeout(timer);
+            onError && onError("NO_SPEECH");
+          }
+        };
+
+        try {
+          rec.start();
+        } catch {
+          clearTimeout(timer);
+          settled = true;
+          this.stop();
           onError && onError("SPEECH_ERROR");
         }
       };
 
-      rec.onend = () => {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          onError && onError("NO_SPEECH");
-        }
-      };
-
-      try {
-        rec.start();
-      } catch {
-        clearTimeout(timer);
-        settled = true;
-        onError && onError("SPEECH_ERROR");
-      }
+      this.startTimer = setTimeout(() => beginCapture(), 140);
     }
   }
 

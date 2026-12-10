@@ -59,7 +59,14 @@ export const criviPageContextSchema = z.object({
       reviewCount: z.number().int().min(0).max(500).optional()
     })
     .optional(),
+  siteLanguage: z.string().max(16).optional(),
   activeRequestId: z.string().uuid().optional()
+});
+
+export const criviTtsSchema = z.object({
+  text: z.string().trim().min(1, 'TTS text cannot be empty').max(650, 'TTS text too long'),
+  language: z.enum(['en', 'hi', 'mr']).optional().default('en'),
+  voice: z.enum(['Sulafat', 'Aoede', 'Achird', 'Kore']).optional()
 });
 
 export const criviQuerySchema = z.object({
@@ -150,6 +157,7 @@ export function sanitizePageContextForAi(ctx: z.infer<typeof criviPageContextSch
           livenessOk: ctx.activeResultSummary.livenessOk ?? null
         }
       : undefined,
-    sessionStats: ctx.sessionStats
+    sessionStats: ctx.sessionStats,
+    siteLanguage: redactSensitiveText(ctx.siteLanguage || '', 16) || undefined
   };
 }

@@ -87,6 +87,15 @@ criviRouter.post('/query', criviRateLimiter, async (req: Request, res: Response,
   }
 });
 
+criviRouter.post('/tts', criviRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await CriviService.synthesizeSpeech(req.body);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
 criviRouter.post('/confirm-action', criviRateLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authCtx = await resolveOptionalAuthContext(req);
