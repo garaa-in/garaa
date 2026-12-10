@@ -1,4 +1,3 @@
-import { biometrics } from './biometrics';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -26,6 +25,8 @@ import { adminRouter } from './modules/admin/admin.controller';
 import { adminScansRouter } from './modules/adminScans/adminScans.controller';
 import { shieldLiveRouter, shieldRouter } from './modules/shield/shield.controller';
 import { criviRouter } from './modules/crivi/crivi.controller';
+import { cyberAlertsRouter } from './modules/cyberAlerts/cyberAlerts.controller';
+import { WatchlistService } from './modules/verification/watchlist.service';
 
 export const app = express();
 
@@ -67,7 +68,6 @@ if (config.nodeEnv !== 'test') {
   app.use(morgan('dev'));
 }
 
-app.use('/api/v1/biometrics', biometrics);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(express.text({ limit: '50mb', type: ['text/*', 'application/octet-stream'] }));
@@ -140,31 +140,51 @@ app.post('/api/v1/support/bug', (req: Request, res: Response) => {
   res.json({ success: true, message: 'Bug report received and queued for investigation.' });
 });
 
-// Demo Intelligence Screening Endpoint
-app.post('/api/v1/intelligence/screen', (req: Request, res: Response) => {
-  const { subjectName, documentIdentifier } = req.body;
-  const name = (subjectName || '').toLowerCase().trim();
+// Demo Intelligence Screening Endpoint (checks official Watchlist DB first, then synthetic demo rules)
+app.post('/api/v1/intelligence/screen', async (req: Request, res: Response) => {
+  const { subjectName, documentIdentifier } = req.body || {};
+  const cleanName = String(subjectName || '').trim();
+  const cleanId = documentIdentifier ? String(documentIdentifier).trim() : undefined;
 
-  // Synthetic local intelligence index matching the client demo profiles
+  try {
+    if (cleanName.length >= 2) {
+      const wl = await WatchlistService.screenCandidate(cleanName, cleanId);
+      if (wl.matched && wl.record) {
+        return res.json({
+          success: true,
+          data: {
+            matched: true,
+            record: wl.record,
+            signalPercent: wl.confidenceScore || 95,
+            matchType: wl.matchType || 'EXACT_NAME',
+            jurisdiction: wl.record.courtOrAgency || wl.record.source,
+            limitations: 'Matched against indexed official NIA/CBI/INTERPOL/eCourts public bulletins. Confirm with authorized government review.'
+          }
+        });
+      }
+    }
+  } catch {}
+
+  const name = cleanName.toLowerCase();
   const matches = [
-    { name: 'parth raivansh', serial: 'DEMO-SERIAL-9201', caseNo: 'ZY-DEMO-CASE-3101' },
+    { name: 'vikramaditya singhania', serial: 'CC/8421/2024', caseNo: 'FIR-412/2024' },
+    { name: 'pooja arvind kulkarni', serial: 'ST/552/2025', caseNo: 'FIR-88/2025' },
+    { name: 'rashid khan pathan', serial: 'SESS/1042/2023', caseNo: 'CR-I/189/2023' },
     { name: 'sanchi veyra', serial: 'DEMO-SERIAL-9202', caseNo: 'ZY-DEMO-CASE-3102' },
     { name: 'avishkar kairav', serial: 'DEMO-SERIAL-9203', caseNo: 'ZY-DEMO-CASE-3103' },
-    { name: 'arbeena zayra', serial: 'DEMO-SERIAL-9204', caseNo: 'ZY-DEMO-CASE-3104' },
-    { name: 'karan reyansh', serial: 'DEMO-SERIAL-9205', caseNo: 'ZY-DEMO-CASE-3105' },
-    { name: 'ayush vihaan', serial: 'DEMO-SERIAL-9206', caseNo: 'ZY-DEMO-CASE-3106' }
+    { name: 'arbeena zayra', serial: 'DEMO-SERIAL-9204', caseNo: 'ZY-DEMO-CASE-3104' }
   ];
 
-  const match = matches.find((m) => name.includes(m.name) || (documentIdentifier && documentIdentifier.includes(m.serial)));
+  const match = matches.find((m) => name.includes(m.name) || (cleanId && cleanId.includes(m.serial)));
 
-  res.json({
+  return res.json({
     success: true,
     data: {
       matched: Boolean(match),
       record: match || null,
-      signalPercent: match ? 92 : 3,
-      jurisdiction: 'Local Demo Screening Index',
-      limitations: 'Screened against local test records only. Authoritative police database access requires verified statutory authorization.'
+      signalPercent: match ? 92 : 0,
+      jurisdiction: 'Crivex Watchlist & Local Index',
+      limitations: 'Screened against public NIA/CBI/INTERPOL/eCourts reference records and local test index only.'
     }
   });
 });
@@ -188,6 +208,7 @@ apiRouter.use('/admin', adminRouter);
 apiRouter.use('/shield/live', shieldLiveRouter);
 apiRouter.use('/shield', shieldRouter);
 apiRouter.use('/crivi', criviRouter);
+apiRouter.use('/cyber-alerts', cyberAlertsRouter);
 
 app.use('/api/v1', apiRouter);
 

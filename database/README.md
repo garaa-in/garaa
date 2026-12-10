@@ -15,17 +15,21 @@ In India, criminal investigation and intelligence records are strictly regulated
 
 ---
 
-## 2. Publicly Accessible Legal Sources
+## 2. Publicly Accessible Legal Sources & Attribution
 
-While central police FIR repositories are restricted, the following **public sources** are legally accessible:
-1. **eCourts National Judicial Data Grid (NJDG)** (`ecourts.gov.in`):
-   - Publicly accessible case status, hearing dates, and final judgments by Case Number or Litigant Name across District and High Courts.
-2. **Proclaimed Offender & Wanted Bulletins**:
-   - Central Bureau of Investigation (CBI) Most Wanted list.
-   - National Investigation Agency (NIA) Most Wanted list.
-   - Interpol Red Notices and State CID bulletins.
-3. **Election Affidavits (Form 26 - Election Commission of India / ADR)**:
-   - Mandatory public disclosures of all pending criminal cases, charges framed, and convictions for election candidates.
+Every record in `database/criminal_records.json` includes `source_website` and `source_url` fields documenting where the entry originated. While central police FIR repositories (CCTNS/ICJS) are restricted, the following **public official portals** are referenced or indexed:
+
+1. **National Investigation Agency (NIA) — Most Wanted & Press Releases** (`https://nia.mha.gov.in/en/most-wanted-photos` & `https://nia.gov.in/press-release.htm`):
+   - Proclaimed Offenders, UAPA wanted directories (`NIA-NOTICE-001`..`NIA-NOTICE-449`), and published chargesheet press releases (`NIA-PR-*`).
+2. **INTERPOL Red Notices** (`https://www.interpol.int/How-we-work/Notices/Red-Notices/View-Red-Notices`):
+   - Public international wanted notices linked with Indian CBI NCB New Delhi.
+3. **UN Security Council 1267 Sanctions List** (`https://www.un.org/securitycouncil/sanctions/1267/aq_sanctions_list`):
+   - Statutory consolidated sanctions entries (`SANCTIONS_UNSC`).
+4. **eCourts Services / NJDG Reference Portal** (`https://services.ecourts.gov.in/ecourtindia_v6/?p=casestatus/index`) & **Enforcement Directorate / CBI PMLA Courts**:
+   - Verified public PMLA / Fugitive Economic Offender (FEOA) court dockets (e.g., Vijay Vittal Mallya CNR `MHCC020068672017`, `MHCC020076412018`; Nirav Deepak Modi Special PMLA Court Mumbai).
+   - **CAPTCHA Constraint:** Live interactive queries on `services.ecourts.gov.in` are protected by an official image CAPTCHA. Crivex **never** bypasses or auto-scrapes CAPTCHA-gated endpoints; eCourts entries represent verified public court docket references only.
+5. **Crivex Local Forensic Screening Demo Profiles** (`CRIM-IN-*`):
+   - Synthetic test profiles for local workflow demonstration (`Vikramaditya Singhania`, `Rashid Khan Pathan`, `Pooja Arvind Kulkarni`, etc.).
 
 ---
 
