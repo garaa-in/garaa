@@ -25,6 +25,7 @@ import { auditRouter } from './modules/audit/audit.controller';
 import { adminRouter } from './modules/admin/admin.controller';
 import { adminScansRouter } from './modules/adminScans/adminScans.controller';
 import { shieldLiveRouter, shieldRouter } from './modules/shield/shield.controller';
+import { criviRouter } from './modules/crivi/crivi.controller';
 
 export const app = express();
 
@@ -186,6 +187,7 @@ apiRouter.use('/admin-scans', adminScansRouter);
 apiRouter.use('/admin', adminRouter);
 apiRouter.use('/shield/live', shieldLiveRouter);
 apiRouter.use('/shield', shieldRouter);
+apiRouter.use('/crivi', criviRouter);
 
 app.use('/api/v1', apiRouter);
 
