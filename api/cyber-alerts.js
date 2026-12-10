@@ -43,14 +43,18 @@ function normalizePhone(raw) {
   return { e164: "+918591250390", local10: "8591250390" };
 }
 
-async function tryRenderProxy(route, method, body, telemetry) {
+async function tryRenderProxy(route, method, body, telemetry, rawHeaders = {}) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5000);
   try {
     const headers = {
       "Content-Type": "application/json",
+      "X-Vercel-Forwarded-For": telemetry.capturedIp,
       "X-Forwarded-For": telemetry.capturedIp,
       "X-Real-IP": telemetry.capturedIp,
+      "X-Vercel-IP-City": String(rawHeaders["x-vercel-ip-city"] || ""),
+      "X-Vercel-IP-Country-Region": String(rawHeaders["x-vercel-ip-country-region"] || ""),
+      "X-Vercel-IP-Country": String(rawHeaders["x-vercel-ip-country"] || ""),
       "User-Agent": telemetry.userAgent
     };
     const resp = await fetch(`${RENDER_BASE}/api/v1/cyber-alerts/${route}`, {
@@ -159,7 +163,7 @@ module.exports = async function handler(req, res) {
   const telemetry = getEdgeTelemetry(req, body.reportedClientIp);
 
   if (req.method === "GET" && (route === "telemetry" || route === "recent")) {
-    const upstream = await tryRenderProxy(route, "GET", null, telemetry);
+    const upstream = await tryRenderProxy(route, "GET", null, telemetry, req.headers);
     if (upstream) {
       upstream.data.detectedIp = telemetry.capturedIp !== "Unavailable" ? telemetry.capturedIp : upstream.data.detectedIp;
       upstream.data.geoHint = telemetry.geoHint || upstream.data.geoHint;
@@ -179,7 +183,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method === "POST" && route === "dispatch") {
-    const upstream = await tryRenderProxy("dispatch", "POST", body, telemetry);
+    const upstream = await tryRenderProxy("dispatch", "POST", body, telemetry, req.headers);
     if (upstream) {
       return res.status(200).json(upstream);
     }
